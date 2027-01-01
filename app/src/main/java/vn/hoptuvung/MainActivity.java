@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
     android.widget.LinearLayout root = new android.widget.LinearLayout(this);
     root.setOrientation(android.widget.LinearLayout.VERTICAL);
     root.addView(w, new android.widget.LinearLayout.LayoutParams(-1, 0, 1));
-    tabs = Tabs.create(this, false, () -> web.evaluateJavascript("openWebTab()", null));
+    tabs = Tabs.create(this, 0, n -> web.evaluateJavascript("openTab(" + n + ")", null));
     root.addView(tabs);
     setContentView(root);
     w.loadUrl("file:///android_asset/index.html");
@@ -150,8 +150,8 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void showTabs(boolean show) {
     runOnUiThread(() -> tabs.setVisibility(show ? android.view.View.VISIBLE : android.view.View.GONE));
   }
-  @JavascriptInterface public void openWeb(String lg, String folders, String voice) { runOnUiThread(() -> {
-    startActivity(new Intent(this, Browser.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NO_ANIMATION)
+  @JavascriptInterface public void openWeb(int tab, String lg, String folders, String voice) { runOnUiThread(() -> {
+    startActivity(new Intent(this, tab == 2 ? Reader.class : Browser.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NO_ANIMATION)
       .putExtra("lg", lg).putExtra("folders", folders).putExtra("voice", voice));
     overridePendingTransition(0, 0);
   }); }

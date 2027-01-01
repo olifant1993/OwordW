@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#8a9499;font-family:system-ui,sans-serif}
+.page{position:relative;margin:6px auto;background:#fff;box-shadow:0 1px 5px #0006;--scale-round-x:1px;--scale-round-y:1px}
+.page canvas{display:block;width:100%;height:100%}
+#msg{color:#fff;text-align:center;padding:32px 16px}
+
+.textLayer{
+  color-scheme:only light;
+
+  position:absolute;
+  text-align:initial;
+  inset:0;
+  overflow:clip;
+  opacity:1;
+  line-height:1;
+  letter-spacing:normal;
+  word-spacing:normal;
+  -webkit-text-size-adjust:none;
+     -moz-text-size-adjust:none;
+          text-size-adjust:none;
+  forced-color-adjust:none;
+  transform-origin:0 0;
+  caret-color:CanvasText;
+  z-index:0;
+
+  &.highlighting{
+    touch-action:none;
+  }
+
+  :is(span, br){
+    color:transparent;
+    position:absolute;
+    white-space:pre;
+    cursor:text;
+    transform-origin:0% 0%;
+    -webkit-user-select:text;
+       -moz-user-select:text;
+            user-select:text;
+  }
+  --min-font-size:1;
+  --text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv:calc(1 / var(--min-font-size));
+
+  > :not(.markedContent),
+  .markedContent span:not(.markedContent){
+    z-index:1;
+
+    --font-height:0;
+    font-size:calc(var(--text-scale-factor) * var(--font-height));
+
+    --scale-x:1;
+    --rotate:0deg;
+    transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+  }
+
+  .markedContent{
+    display:contents;
+  }
+
+  span[role="img"]{
+    -webkit-user-select:none;
+       -moz-user-select:none;
+            user-select:none;
+    cursor:default;
+  }
+
+  .highlight{
+    --highlight-bg-color:rgb(180 0 170 / 0.25);
+    --highlight-selected-bg-color:rgb(0 100 0 / 0.25);
+    --highlight-backdrop-filter:none;
+    --highlight-selected-backdrop-filter:none;
+
+    @media screen and (forced-colors: active){
+      --highlight-bg-color:transparent;
+      --highlight-selected-bg-color:transparent;
+      --highlight-backdrop-filter:var(--hcm-highlight-filter);
+      --highlight-selected-backdrop-filter:var(
+        --hcm-highlight-selected-filter
+      );
+    }
+
+    margin:-1px;
+    padding:1px;
+    background-color:var(--highlight-bg-color);
+    backdrop-filter:var(--highlight-backdrop-filter);
+    border-radius:4px;
+
+    &.appended{
+      position:initial;
+    }
+
+    &.begin{
+      border-radius:4px 0 0 4px;
+    }
+
+    &.end{
+      border-radius:0 4px 4px 0;
+    }
+
+    &.middle{
+      border-radius:0;
+    }
+
+    &.selected{
+      background-color:var(--highlight-selected-bg-color);
+      backdrop-filter:var(--highlight-selected-backdrop-filter);
+      scroll-margin-top:50px;
+    }
+  }
+
+  ::-moz-selection{
+    background:rgba(0 0 255 / 0.25);
+    background:color-mix(in srgb, AccentColor, transparent 50%);
+    color:transparent;
+  }
+
+  ::selection{
+    background:rgba(0 0 255 / 0.25);
+    background:color-mix(in srgb, AccentColor, transparent 50%);
+    color:transparent;
+  }
+
+  &.selectionRendering{
+    ::-moz-selection{
+      background:transparent;
+      color:transparent;
+    }
+    ::selection{
+      background:transparent;
+      color:transparent;
+    }
+  }
+  br::-moz-selection{
+    background:transparent;
+  }
+  br::selection{
+    background:transparent;
+  }
+
+  .endOfContent{
+    display:block;
+    position:absolute;
+    inset:100% 0 0;
+    z-index:0;
+    cursor:default;
+    -webkit-user-select:none;
+       -moz-user-select:none;
+            user-select:none;
+  }
+
+  &.selecting .endOfContent{
+    top:0;
+  }
+}
+</style></head><body><div id="msg">…</div>
+<script type="module">
+const msg=document.getElementById('msg'), fail=new URLSearchParams(location.search).get('err')||'Error';
+try{
+ // chạy ngay trên trang, không cần tạo worker riêng
+ await import('./pdf.worker.min.mjs');
+ const lib=await import('./pdf.min.mjs');
+ lib.GlobalWorkerOptions.workerSrc='./pdf.worker.min.mjs';
+ const pdf=await lib.getDocument({url:'/doc',cMapUrl:'./cmaps/',cMapPacked:true,standardFontDataUrl:'./standard_fonts/',wasmUrl:'./wasm/',isEvalSupported:false}).promise;
+ const first=(await pdf.getPage(1)).getViewport({scale:1}), width=document.documentElement.clientWidth-8;
+ const draw=async(box)=>{
+  const page=await pdf.getPage(+box.dataset.n), scale=width/page.getViewport({scale:1}).width, view=page.getViewport({scale});
+  box.style.height=view.height+'px';box.style.setProperty('--total-scale-factor',scale);box.style.setProperty('--scale-factor',scale);
+  const dpr=Math.min(window.devicePixelRatio||1,2.5), canvas=document.createElement('canvas'), layer=document.createElement('div');
+  canvas.width=Math.floor(view.width*dpr);canvas.height=Math.floor(view.height*dpr);layer.className='textLayer';
+  box.replaceChildren(canvas,layer);
+  await page.render({canvas,canvasContext:canvas.getContext('2d'),viewport:view,transform:[dpr,0,0,dpr,0,0]}).promise;
+  await new lib.TextLayer({textContentSource:page.streamTextContent(),container:layer,viewport:view}).render();
+ };
+ const seen=new IntersectionObserver(list=>list.forEach(e=>{if(e.isIntersecting){seen.unobserve(e.target);draw(e.target).catch(()=>{})}}),{rootMargin:'600px'});
+ for(let n=1;n<=pdf.numPages;n++){
+  const box=document.createElement('div');box.className='page';box.dataset.n=n;
+  box.style.width=width+'px';box.style.height=width*first.height/first.width+'px';
+  document.body.append(box);seen.observe(box);
+ }
+ msg.remove();
+}catch(e){msg.textContent=fail+' ('+e.message+')'}
+</script></body></html>

@@ -1718,5 +1718,85 @@ window.I18N={
 "Datei nicht lesbar. Erneut wählen.",
 "No se pudo leer. Toca para elegir otro.",
 "Lezen mislukt. Tik opnieuw om een bestand te kiezen."
+],
+"Nhấp để chọn thư mục lưu từ": [
+"Tap to choose the folder for saved words",
+"点击选择生词保存文件夹",
+"押して単語の保存先を選ぶ",
+"눌러서 단어 저장 폴더 선택",
+"Touchez pour choisir le dossier des mots",
+"Tippen, um den Wortordner zu wählen",
+"Toca para elegir la carpeta de palabras",
+"Tik om de map voor woorden te kiezen"
+],
+"Mở file từ máy": [
+"Open a file from this device",
+"打开本机文件",
+"端末のファイルを開く",
+"기기에서 파일 열기",
+"Ouvrir un fichier de l'appareil",
+"Datei vom Gerät öffnen",
+"Abrir un archivo del dispositivo",
+"Bestand van apparaat openen"
+],
+"Chưa mở file nào. Hỗ trợ PDF, Word (.docx) và file chữ (.txt).": [
+"No files yet. PDF, Word (.docx) and text (.txt) are supported.",
+"尚未打开文件。支持 PDF、Word (.docx) 和文本 (.txt)。",
+"ファイルはまだありません。PDF、Word (.docx)、テキスト (.txt) に対応。",
+"아직 파일이 없습니다. PDF, Word(.docx), 텍스트(.txt) 지원.",
+"Aucun fichier. PDF, Word (.docx) et texte (.txt) pris en charge.",
+"Noch keine Datei. PDF, Word (.docx) und Text (.txt) möglich.",
+"Aún no hay archivos. Admite PDF, Word (.docx) y texto (.txt).",
+"Nog geen bestand. PDF, Word (.docx) en tekst (.txt) worden ondersteund."
+],
+"File đã mở gần đây (giữ để bỏ khỏi danh sách)": [
+"Recent files (hold to remove)",
+"最近打开（长按移除）",
+"最近のファイル（長押しで削除）",
+"최근 파일 (길게 눌러 제거)",
+"Fichiers récents (appui long pour retirer)",
+"Zuletzt geöffnet (halten zum Entfernen)",
+"Recientes (mantén para quitar)",
+"Recente bestanden (ingedrukt houden om te wissen)"
+],
+"Bỏ file này khỏi danh sách? File trong máy không bị xóa.": [
+"Remove from the list? The file itself is not deleted.",
+"从列表移除？文件本身不会删除。",
+"一覧から外しますか？ファイルは削除されません。",
+"목록에서 제거할까요? 파일은 삭제되지 않습니다.",
+"Retirer de la liste ? Le fichier est conservé.",
+"Aus der Liste entfernen? Die Datei bleibt erhalten.",
+"¿Quitar de la lista? El archivo no se borra.",
+"Uit de lijst halen? Het bestand blijft bestaan."
+],
+"Bỏ": [
+"Remove",
+"移除",
+"外す",
+"제거",
+"Retirer",
+"Entfernen",
+"Quitar",
+"Verwijderen"
+],
+"Không mở được file này": [
+"Cannot open this file",
+"无法打开此文件",
+"このファイルを開けません",
+"파일을 열 수 없습니다",
+"Impossible d'ouvrir ce fichier",
+"Datei kann nicht geöffnet werden",
+"No se puede abrir el archivo",
+"Kan dit bestand niet openen"
+],
+"Chỉ hỗ trợ PDF, Word (.docx) và file chữ (.txt)": [
+"Only PDF, Word (.docx) and text (.txt) are supported",
+"仅支持 PDF、Word (.docx) 和文本 (.txt)",
+"PDF、Word (.docx)、テキストのみ対応",
+"PDF, Word(.docx), 텍스트만 지원",
+"Seuls PDF, Word (.docx) et texte sont pris en charge",
+"Nur PDF, Word (.docx) und Text",
+"Solo PDF, Word (.docx) y texto",
+"Alleen PDF, Word (.docx) en tekst"
 ]
 };

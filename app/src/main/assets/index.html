@@ -333,7 +333,10 @@ function answer(yes){
  }
  S.show=false;save();
 }
+// chưa sửa gì trong hộp thoại thì chạm ra ngoài là đóng
+const untouched=()=>[...app.querySelectorAll('.modal input,.modal textarea')].every(e=>e.type==='checkbox'||e.type==='radio'?e.checked===e.defaultChecked:e.value===e.defaultValue);
 app.onclick=ev=>{
+ if(ev.target.classList.contains('modal')){if(held){held=false;return}if(untouched())goBack();return}
  const t=ev.target.closest('[data-a]');if(!t)return;
  if(held){held=false;return}
  const a=t.dataset.a,i=+t.dataset.i;alertMsg='';
@@ -422,8 +425,8 @@ function importInbox(){
  });
  save();if(S.v==='home'&&!S.modal)render();
 }
-function openWebTab(){
- const out=[],lg=curLg(),walk=p=>D.folders.filter(f=>(f.p||0)===p&&(f.lg||'en')===lg).forEach(f=>{out.push({id:f.id,name:f.name,p});walk(f.id)});walk(0);Android.openWeb(lg,JSON.stringify(out),JSON.stringify({lang:accent(),voice:D[VK('voice')]||'',rate:D.rate||1,pitch:+D.pitch||1,ui:ui()}));
+function openTab(tab){
+ const out=[],lg=curLg(),walk=p=>D.folders.filter(f=>(f.p||0)===p&&(f.lg||'en')===lg).forEach(f=>{out.push({id:f.id,name:f.name,p});walk(f.id)});walk(0);Android.openWeb(tab,lg,JSON.stringify(out),JSON.stringify({lang:accent(),voice:D[VK('voice')]||'',rate:D.rate||1,pitch:+D.pitch||1,ui:ui()}));
 }
 const drawView=render;
 render=function(){

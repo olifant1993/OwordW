@@ -11,22 +11,23 @@ import java.net.*;
 import org.json.*;
 
 public class Browser extends Activity {
-  private WebView web;
-  private android.speech.tts.TextToSpeech tts;
-  private boolean ttsReady;
-  private EditText address;
-  private SharedPreferences prefs;
-  private String lg;
-  private boolean busy, reading, dropHistory;
-  private Button folderBar;
-  private JSONArray folders = new JSONArray();
-  private static final String[] TYPES = {"noun", "verb", "adj", "adv", "phrasal verb", "preposition", "pronoun", "conjunction",
+  WebView web;
+  android.speech.tts.TextToSpeech tts;
+  boolean ttsReady;
+  EditText address;
+  SharedPreferences prefs;
+  String lg;
+  boolean busy, reading, dropHistory;
+  String shownUi;
+  Button folderBar;
+  JSONArray folders = new JSONArray();
+  static final String[] TYPES = {"noun", "verb", "adj", "adv", "phrasal verb", "preposition", "pronoun", "conjunction",
     "interjection", "numeral", "article", "noun phrase", "prep phrase", "adj phrase", "adv phrase", "idiom", "sentence"};
-  private static final String[] UI = {"vi", "en", "zh", "ja", "ko", "fr", "de", "es", "nl"};
-  private static String ui = "vi";
-  private static JSONObject words = new JSONObject();
+  static final String[] UI = {"vi", "en", "zh", "ja", "ko", "fr", "de", "es", "nl"};
+  static String ui = "vi";
+  static JSONObject words = new JSONObject();
 
-  private static String T(String s, Object... args) {
+  static String T(String s, Object... args) {
     java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([^\\p{L}\\{]*)([\\s\\S]*)$").matcher(s);
     if (!m.find()) return s;
     String core = m.group(2);
@@ -38,14 +39,14 @@ public class Browser extends Activity {
   }
 
   // Tên thư mục do app tạo sẵn được hiển thị theo ngôn ngữ giao diện
-  private static String show(String name) { return name.equals("Đọc web") ? T(name) : name; }
+  static String show(String name) { return name.equals("Đọc web") ? T(name) : name; }
 
-  private String uiOf(android.content.Intent i) {
+  String uiOf(android.content.Intent i) {
     try { return new JSONObject(String.valueOf(i.getStringExtra("voice"))).optString("ui", "vi"); }
     catch (JSONException e) { return "vi"; }
   }
 
-  private void loadWords() {
+  void loadWords() {
     try (InputStream in = getAssets().open("i18n.js")) {
       ByteArrayOutputStream bytes = new ByteArrayOutputStream();
       byte[] buf = new byte[4096];
@@ -55,14 +56,14 @@ public class Browser extends Activity {
     } catch (Exception e) { words = new JSONObject(); }
   }
 
-  private static final String[] CODES = {"en", "nl", "fr", "de", "es", "it", "pt", "ru", "zh", "ja", "ko", "th", "vi"};
-  private static final String[] ENGLISH = {"English", "Dutch", "French", "German", "Spanish", "Italian", "Portuguese", "Russian", "Chinese", "Japanese", "Korean", "Thai", "Vietnamese"};
-  private static int index(String code) { return Math.max(0, java.util.Arrays.asList(CODES).indexOf(code)); }
-  private static String googleCode(String code) { return code.equals("zh") ? "zh-CN" : code; }
-  private static final String[] DUTCH = {"zelfstandig naamwoord", "werkwoord", "bijvoeglijk naamwoord", "bijwoord", "scheidbaar werkwoord",
+  static final String[] CODES = {"en", "nl", "fr", "de", "es", "it", "pt", "ru", "zh", "ja", "ko", "th", "vi"};
+  static final String[] ENGLISH = {"English", "Dutch", "French", "German", "Spanish", "Italian", "Portuguese", "Russian", "Chinese", "Japanese", "Korean", "Thai", "Vietnamese"};
+  static int index(String code) { return Math.max(0, java.util.Arrays.asList(CODES).indexOf(code)); }
+  static String googleCode(String code) { return code.equals("zh") ? "zh-CN" : code; }
+  static final String[] DUTCH = {"zelfstandig naamwoord", "werkwoord", "bijvoeglijk naamwoord", "bijwoord", "scheidbaar werkwoord",
     "voorzetsel", "voornaamwoord", "voegwoord", "tussenwerpsel", "telwoord", "lidwoord", "naamwoordgroep", "voorzetselgroep",
     "bijvoeglijke groep", "bijwoordgroep", "uitdrukking", "zin"};
-  private static final String[] ADS = {"doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
+  static final String[] ADS = {"doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
     "adservice.google.com", "adnxs.com", "taboola.com", "outbrain.com", "criteo.com", "criteo.net", "amazon-adsystem.com",
     "pubmatic.com", "rubiconproject.com", "openx.net", "scorecardresearch.com", "popads.net", "popcash.net",
     "propellerads.com", "mgid.com", "admicro.vn", "adtima.vn", "eclick.vn"};
@@ -71,6 +72,7 @@ public class Browser extends Activity {
     super.onCreate(b);
     prefs = getSharedPreferences("reader", 0);
     ui = uiOf(getIntent());
+    shownUi = ui;
     loadWords();
     tts = new android.speech.tts.TextToSpeech(this, status -> ttsReady = status == android.speech.tts.TextToSpeech.SUCCESS);
     lg = CODES[index(getIntent().getStringExtra("lg"))];
@@ -95,6 +97,8 @@ public class Browser extends Activity {
     web.getSettings().setGeolocationEnabled(false);
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+        WebResourceResponse own = local(r.getUrl());
+        if (own != null) return own;
         if (r.isForMainFrame()) return null;
         String host = String.valueOf(r.getUrl().getHost());
         boolean block = "http".equals(r.getUrl().getScheme());
@@ -119,6 +123,7 @@ public class Browser extends Activity {
         return true;
       }
       @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
+        if (tabIndex() != 1) return;
         if (!address.hasFocus()) address.setText(url);
         prefs.edit().putString("last_" + lg, url).apply();
       }
@@ -134,24 +139,43 @@ public class Browser extends Activity {
     }
     try { folders = new JSONArray(String.valueOf(getIntent().getStringExtra("folders"))); } catch (JSONException e) { folders = new JSONArray(); }
     folderBar = button("", () -> pickFolder());
-    folderBar.setSingleLine(true);
+    folderBar.setAllCaps(false);
+    folderBar.setMaxLines(2);
+    folderBar.setTextSize(13);
+    folderBar.setPadding(dp(12), 0, dp(12), 0);
     folderBar.setTextColor(0xff1b4f9c);
     folderBar.setTypeface(null, android.graphics.Typeface.BOLD);
     folderBar.setBackground(shape(0xffe3eefc, 0xff2f6fd0, 22));
     folderBar.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
     showFolder();
     root.addView(top);
-    LinearLayout.LayoutParams chip = new LinearLayout.LayoutParams(-1, dp(40));
+    LinearLayout.LayoutParams chip = new LinearLayout.LayoutParams(-1, dp(56));
     chip.setMargins(dp(10), dp(2), dp(10), dp(6));
     root.addView(folderBar, chip);
     root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
     root.addView(bottom);
-    root.addView(Tabs.create(this, true, () -> openWords()));
+    root.addView(Tabs.create(this, tabIndex(), n -> goTab(n)));
+    arrange(root, top, bottom);
     setContentView(root);
-    web.loadUrl(prefs.getString("last_" + lg, "https://www.google.com"));
+    start();
   }
 
-  private void openWords() {
+  int tabIndex() { return 1; }
+  void arrange(LinearLayout root, LinearLayout top, LinearLayout bottom) {}
+  void start() { web.loadUrl(prefs.getString("last_" + lg, "https://www.google.com")); }
+  void languageChanged() { dropHistory = true; start(); }
+  WebResourceResponse local(android.net.Uri url) { return null; }
+
+  void goTab(int n) {
+    if (n == 0) { openWords(); return; }
+    tts.stop();
+    startActivity(new android.content.Intent(this, n == 1 ? Browser.class : Reader.class)
+      .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)
+      .putExtra("lg", lg).putExtra("folders", folders.toString()).putExtra("voice", getIntent().getStringExtra("voice")));
+    overridePendingTransition(0, 0);
+  }
+
+  void openWords() {
     tts.stop();
     startActivity(new android.content.Intent(this, MainActivity.class)
       .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION));
@@ -163,19 +187,18 @@ public class Browser extends Activity {
     super.onNewIntent(i);
     setIntent(i);
     // Đổi ngôn ngữ giao diện thì dựng lại màn hình
-    if (!uiOf(i).equals(ui)) { web.post(() -> recreate()); return; }
+    if (!uiOf(i).equals(shownUi)) { web.post(() -> recreate()); return; }
     String next = CODES[index(i.getStringExtra("lg"))];
     try { folders = new JSONArray(String.valueOf(i.getStringExtra("folders"))); } catch (JSONException e) { folders = new JSONArray(); }
     if (!next.equals(lg)) {
       lg = next;
       reading = false;
-      dropHistory = true;
-      web.loadUrl(prefs.getString("last_" + lg, "https://www.google.com"));
+      languageChanged();
     }
     showFolder();
   }
 
-  private void go() {
+  void go() {
     String s = address.getText().toString().trim();
     if (s.isEmpty()) return;
     if (s.startsWith("http://")) s = "https://" + s.substring(7);
@@ -186,7 +209,7 @@ public class Browser extends Activity {
     web.loadUrl(s);
   }
 
-  private void readMode() {
+  void readMode() {
     if (reading) { web.reload(); return; }
     String js = "(function(){var best=null,max=0;document.querySelectorAll('article,main,section,div,td').forEach(function(e){"
       + "var n=0;for(var i=0;i<e.children.length;i++)if(e.children[i].tagName=='P')n+=e.children[i].innerText.length;if(n>max){max=n;best=e}});"
@@ -205,13 +228,13 @@ public class Browser extends Activity {
   }
 
   // Đang đọc thì bấm lần nữa để dừng
-  private void readAloud() {
+  void readAloud() {
     if (tts.isSpeaking()) tts.stop();
     else selected(3);
   }
 
   // Dùng đúng giọng, tốc độ và cao độ đã chọn trong "Giọng đọc" của Oword
-  private void speak(String text) {
+  void speak(String text) {
     if (!ttsReady) { toast(T("Giọng đọc chưa sẵn sàng, hãy thử lại")); return; }
     JSONObject set;
     try { set = new JSONObject(String.valueOf(getIntent().getStringExtra("voice"))); } catch (JSONException e) { set = new JSONObject(); }
@@ -226,10 +249,10 @@ public class Browser extends Activity {
     tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "web");
   }
 
-  private void selected(int mode) {
-    String js = "(function(){var s=getSelection(),t=s.toString().trim();if(!t)return null;var n=s.anchorNode;if(n.nodeType==3)n=n.parentNode;"
+  void selected(int mode) {
+    String js = "(function(){var s=getSelection(),t=s.toString().replace(/\\s+/g,' ').trim();if(!t)return null;var n=s.anchorNode;if(n.nodeType==3)n=n.parentNode;"
       + "while(n.parentElement&&!/^(P|LI|DIV|H[1-6]|TD|BLOCKQUOTE|ARTICLE)$/.test(n.tagName))n=n.parentElement;"
-      + "var c=(n.innerText||'').split(/(?<=[.!?])\\s+/).find(function(x){return x.indexOf(t)>=0})||t;"
+      + "var c=(n.innerText||'').replace(/\\s+/g,' ').split(/(?<=[.!?])\\s+/).find(function(x){return x.indexOf(t)>=0})||t;"
       + "return {t:t.slice(0,3000),c:c.slice(0,600)}})()";
     web.evaluateJavascript(js, r -> {
       try {
@@ -244,13 +267,13 @@ public class Browser extends Activity {
     });
   }
 
-  private JSONObject find(long id) {
+  JSONObject find(long id) {
     for (int i = 0; i < folders.length(); i++)
       if (folders.optJSONObject(i).optLong("id") == id) return folders.optJSONObject(i);
     return null;
   }
 
-  private long child(long parent, String name) {
+  long child(long parent, String name) {
     for (int i = 0; i < folders.length(); i++) {
       JSONObject f = folders.optJSONObject(i);
       if (f.optLong("p") == parent && f.optString("name").equalsIgnoreCase(name)) return f.optLong("id");
@@ -259,12 +282,12 @@ public class Browser extends Activity {
   }
 
   // 0 nghĩa là thư mục mặc định "Đọc web" chưa được tạo
-  private long folderId() {
+  long folderId() {
     long id = prefs.getLong("dir_" + lg, 0);
     return find(id) != null ? id : child(0, "Đọc web");
   }
 
-  private String folderName() {
+  String folderName() {
     JSONObject f = find(folderId());
     if (f == null) return T("Đọc web");
     String name = show(f.optString("name"));
@@ -272,9 +295,9 @@ public class Browser extends Activity {
     return name;
   }
 
-  private void showFolder() { folderBar.setText("📁 " + folderName() + "  ▾"); }
+  void showFolder() { folderBar.setText(T("Nhấp để chọn thư mục lưu từ") + "\n📁 " + folderName() + "  ▾"); }
 
-  private void pickFolder() {
+  void pickFolder() {
     Dialog sheet = new Dialog(this);
     sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
     LinearLayout box = column();
@@ -299,7 +322,7 @@ public class Browser extends Activity {
     window.setLayout(-1, getResources().getDisplayMetrics().heightPixels / 2);
   }
 
-  private void drawFolders(Dialog sheet, LinearLayout box, long[] at) {
+  void drawFolders(Dialog sheet, LinearLayout box, long[] at) {
     box.removeAllViews();
     JSONObject here = find(at[0]);
     LinearLayout head = new LinearLayout(this);
@@ -345,7 +368,7 @@ public class Browser extends Activity {
   }
 
   // Chạm vào tên để mở thư mục, nút "Chọn" để lưu vào đó ngay
-  private void addRow(LinearLayout list, Dialog sheet, LinearLayout box, long[] at, long id, String name) {
+  void addRow(LinearLayout list, Dialog sheet, LinearLayout box, long[] at, long id, String name) {
     boolean current = id == folderId();
     int children = 0;
     for (int i = 0; i < folders.length(); i++)
@@ -372,7 +395,7 @@ public class Browser extends Activity {
     list.addView(row, p);
   }
 
-  private long addFolder(long parent, String name) {
+  long addFolder(long parent, String name) {
     try {
       long id = System.currentTimeMillis();
       JSONArray inbox = new JSONArray(prefs.getString("inbox", "[]"));
@@ -385,13 +408,13 @@ public class Browser extends Activity {
     } catch (JSONException e) { toast(T("Không tạo được thư mục")); return 0; }
   }
 
-  private void useFolder(Dialog sheet, long id) {
+  void useFolder(Dialog sheet, long id) {
     prefs.edit().putLong("dir_" + lg, id).apply();
     showFolder();
     sheet.dismiss();
   }
 
-  private void newFolder(Dialog sheet, LinearLayout box, long[] at) {
+  void newFolder(Dialog sheet, LinearLayout box, long[] at) {
     EditText name = field(T("Tên thư mục"), "");
     name.setSingleLine(true);
     AlertDialog d = dialog(at[0] == 0 ? T("Thư mục mới") : T("Thư mục con trong {0}", show(find(at[0]).optString("name"))), name);
@@ -404,7 +427,7 @@ public class Browser extends Activity {
     });
   }
 
-  private TextView tap(String s, int size, Runnable run) {
+  TextView tap(String s, int size, Runnable run) {
     TextView v = new TextView(this);
     v.setText(s);
     v.setTextSize(size);
@@ -416,7 +439,7 @@ public class Browser extends Activity {
     return v;
   }
 
-  private android.graphics.drawable.GradientDrawable shape(int fill, int stroke, int radius) {
+  android.graphics.drawable.GradientDrawable shape(int fill, int stroke, int radius) {
     android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
     g.setColor(fill);
     g.setStroke(dp(1), stroke);
@@ -424,7 +447,7 @@ public class Browser extends Activity {
     return g;
   }
 
-  private boolean save(String w, String m, String x, String mx, String t) {
+  boolean save(String w, String m, String x, String mx, String t) {
     try {
       JSONArray inbox = new JSONArray(prefs.getString("inbox", "[]"));
       inbox.put(new JSONObject().put("w", w).put("m", m).put("x", x).put("mx", mx).put("t", t).put("lg", lg).put("dir", folderId()));
@@ -435,7 +458,7 @@ public class Browser extends Activity {
   }
 
   // Google dịch: chỉ xem bản dịch, không có lựa chọn lưu từ
-  private void googlePage(String text) {
+  void googlePage(String text) {
     WebView page = new WebView(this);
     page.getSettings().setJavaScriptEnabled(true);
     page.getSettings().setDomStorageEnabled(true);
@@ -455,7 +478,7 @@ public class Browser extends Activity {
     d.show();
   }
 
-  private static String download(String address) throws IOException {
+  static String download(String address) throws IOException {
     HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
     c.setConnectTimeout(8000);
     c.setReadTimeout(10000);
@@ -469,7 +492,7 @@ public class Browser extends Activity {
     return bytes.toString("UTF-8");
   }
 
-  private void saveMeaning(String word, String meaning, String type) {
+  void saveMeaning(String word, String meaning, String type) {
     EditText w = field(T("Từ"), word), m = field(T("Nghĩa tiếng Việt"), meaning),
       x = field(T("Ví dụ"), ""), mx = field(T("Ví dụ tiếng Việt"), "");
     final boolean[] on = new boolean[TYPES.length];
@@ -483,7 +506,7 @@ public class Browser extends Activity {
   }
 
   // Lấy các nghĩa của Google Dịch: mỗi phần tử là {nghĩa, loại từ}
-  private void lookup(String text) {
+  void lookup(String text) {
     if (busy) return;
     busy = true;
     toast(T("Đang tra Google Dịch…"));
@@ -529,7 +552,7 @@ public class Browser extends Activity {
   }
 
   // Gộp nghĩa trùng nhau, giữ lại loại từ nếu có
-  private static void addSense(java.util.List<String[]> senses, String meaning, String type) {
+  static void addSense(java.util.List<String[]> senses, String meaning, String type) {
     meaning = meaning.trim();
     if (meaning.isEmpty()) return;
     for (String[] s : senses)
@@ -537,7 +560,7 @@ public class Browser extends Activity {
     if (senses.size() < 12) senses.add(new String[]{meaning, type});
   }
 
-  private void showSenses(String word, java.util.List<String[]> senses) {
+  void showSenses(String word, java.util.List<String[]> senses) {
     LinearLayout box = column();
     box.addView(label(T("Chọn nghĩa muốn lưu")));
     final java.util.List<CheckBox> checks = new java.util.ArrayList<>();
@@ -551,7 +574,7 @@ public class Browser extends Activity {
       checks.add(check);
       box.addView(check);
     }
-    new AlertDialog.Builder(this).setTitle(word).setView(wrap(box))
+    final AlertDialog sheet = new AlertDialog.Builder(this).setTitle(word).setView(wrap(box))
       .setPositiveButton(T("Lưu từ"), (d, i) -> {
         StringBuilder meaning = new StringBuilder();
         String type = "";
@@ -564,40 +587,43 @@ public class Browser extends Activity {
       })
       .setNeutralButton(T("Trang Google Dịch"), (d, i) -> googlePage(word))
       .setNegativeButton(T("Đóng"), null).show();
+    final String before = snapshot(box);
+    for (CheckBox check : checks)
+      check.setOnCheckedChangeListener((v, on) -> sheet.setCanceledOnTouchOutside(snapshot(box).equals(before)));
   }
 
-  private String[] typeNames() { return lg.equals("nl") ? DUTCH : TYPES; }
+  String[] typeNames() { return lg.equals("nl") ? DUTCH : TYPES; }
 
-  private String typeName(String key) {
+  String typeName(String key) {
     for (int i = 0; i < TYPES.length; i++)
       if (TYPES[i].equalsIgnoreCase(key.trim()) || DUTCH[i].equalsIgnoreCase(key.trim())) return typeNames()[i];
     return "";
   }
 
-  private Button typeButton(boolean[] on) {
+  Button typeButton(boolean[] on) {
     Button b = button("", () -> {});
     showTypes(b, on);
     b.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(T("Loại từ"))
       .setMultiChoiceItems(typeNames(), on, (d, i, c) -> on[i] = c)
-      .setPositiveButton(T("Xong"), (d, i) -> showTypes(b, on)).show());
+      .setPositiveButton(T("Xong"), null).setOnDismissListener(d -> showTypes(b, on)).show());
     return b;
   }
 
-  private void showTypes(Button b, boolean[] on) {
+  void showTypes(Button b, boolean[] on) {
     StringBuilder s = new StringBuilder();
     for (int i = 0; i < on.length; i++)
       if (on[i]) s.append(s.length() > 0 ? ", " : "").append(typeNames()[i]);
     b.setText(s.length() > 0 ? s + "  ▾" : T("Chọn loại từ  ▾"));
   }
 
-  private static String chosen(boolean[] on) {
+  static String chosen(boolean[] on) {
     StringBuilder s = new StringBuilder();
     for (int i = 0; i < on.length; i++)
       if (on[i]) s.append(s.length() > 0 ? ", " : "").append(TYPES[i]);
     return s.toString();
   }
 
-  private void ask(String text, String context) {
+  void ask(String text, String context) {
     if (busy) return;
     busy = true;
     toast(T("Đang dịch…"));
@@ -680,7 +706,7 @@ public class Browser extends Activity {
     }).start();
   }
 
-  private void result(JSONObject o, String sentence) {
+  void result(JSONObject o, String sentence) {
     LinearLayout box = column();
     if (o.optString("phrase").equals("yes")) box.addView(label(T("CỤM ĐỘNG TỪ ĐI THEO")));
     box.addView(line(o.optString("m"), 19, false));
@@ -695,7 +721,7 @@ public class Browser extends Activity {
   }
 
   // Mọi ô đều sửa được trước khi lưu, kể cả cả hai ví dụ đề xuất
-  private void saveForm(JSONObject o, String sentence) {
+  void saveForm(JSONObject o, String sentence) {
     EditText w = field(T("Từ"), o.optString("w")), m = field(T("Nghĩa tiếng Việt"), o.optString("m"));
     final boolean[] on = new boolean[TYPES.length];
     for (int i = 0; i < TYPES.length; i++) on[i] = TYPES[i].equalsIgnoreCase(o.optString("t").trim());
@@ -721,7 +747,7 @@ public class Browser extends Activity {
     });
   }
 
-  private void addExample(String title, String x, String mx, java.util.List<RadioButton> radios,
+  void addExample(String title, String x, String mx, java.util.List<RadioButton> radios,
       java.util.List<LinearLayout> cards, java.util.List<EditText[]> examples, int[] pick) {
     final int index = cards.size();
     LinearLayout card = column();
@@ -748,7 +774,7 @@ public class Browser extends Activity {
     examples.add(fields);
   }
 
-  private void choose(int index, java.util.List<RadioButton> radios, java.util.List<LinearLayout> cards, int[] pick) {
+  void choose(int index, java.util.List<RadioButton> radios, java.util.List<LinearLayout> cards, int[] pick) {
     pick[0] = index;
     for (int i = 0; i < cards.size(); i++) {
       radios.get(i).setChecked(i == index);
@@ -756,11 +782,11 @@ public class Browser extends Activity {
     }
   }
 
-  private void settings() {
+  void settings() {
     EditText key = field(T("API key lấy tại aistudio.google.com"), prefs.getString("key", ""));
     key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
     EditText model = field(T("Tên model"), prefs.getString("model", "gemini-flash-lite-latest"));
-    AlertDialog d = dialog(T("Cài đặt") + " · OwordW 2.2", label(T("API key lấy tại aistudio.google.com")), key, label(T("Tên model")), model);
+    AlertDialog d = dialog(T("Cài đặt") + " · OwordW 2.3", label(T("API key lấy tại aistudio.google.com")), key, label(T("Tên model")), model);
     d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
       String name = text(model).isEmpty() ? "gemini-flash-lite-latest" : text(model);
       prefs.edit().putString("key", text(key)).putString("model", name).apply();
@@ -768,22 +794,41 @@ public class Browser extends Activity {
     });
   }
 
-  private AlertDialog dialog(String title, View... views) {
+  AlertDialog dialog(String title, View... views) {
     LinearLayout box = column();
     for (View v : views) box.addView(v);
     AlertDialog d = new AlertDialog.Builder(this).setTitle(title).setView(wrap(box)).setPositiveButton(T("Lưu"), null).setNegativeButton(T("Hủy"), null).show();
     d.setCanceledOnTouchOutside(false);
+    final String before = snapshot(box);
+    d.getWindow().getDecorView().setOnTouchListener((v, e) -> {
+      boolean outside = e.getX() < v.getPaddingLeft() || e.getX() > v.getWidth() - v.getPaddingRight()
+        || e.getY() < v.getPaddingTop() || e.getY() > v.getHeight() - v.getPaddingBottom();
+      if (e.getAction() != android.view.MotionEvent.ACTION_DOWN || !outside || !snapshot(box).equals(before)) return false;
+      d.dismiss();
+      return true;
+    });
     return d;
   }
 
-  private ScrollView wrap(LinearLayout box) {
+  // Nội dung hiện tại của hộp, để biết người dùng đã sửa gì chưa
+  static String snapshot(View v) {
+    if (v instanceof android.widget.CompoundButton) return ((android.widget.CompoundButton) v).isChecked() ? "1|" : "0|";
+    if (v instanceof TextView) return ((TextView) v).getText() + "|";
+    if (!(v instanceof android.view.ViewGroup)) return "";
+    StringBuilder s = new StringBuilder();
+    android.view.ViewGroup group = (android.view.ViewGroup) v;
+    for (int i = 0; i < group.getChildCount(); i++) s.append(snapshot(group.getChildAt(i)));
+    return s.toString();
+  }
+
+  ScrollView wrap(LinearLayout box) {
     box.setPadding(dp(20), dp(8), dp(20), dp(8));
     ScrollView scroll = new ScrollView(this);
     scroll.addView(box);
     return scroll;
   }
 
-  private TextView label(String s) {
+  TextView label(String s) {
     TextView v = new TextView(this);
     v.setText(s);
     v.setTextSize(12);
@@ -791,7 +836,7 @@ public class Browser extends Activity {
     return v;
   }
 
-  private TextView line(String s, int size, boolean italic) {
+  TextView line(String s, int size, boolean italic) {
     TextView v = new TextView(this);
     v.setText(s);
     v.setTextSize(size);
@@ -800,18 +845,18 @@ public class Browser extends Activity {
     return v;
   }
 
-  private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
-  private EditText field(String hint, String value) { EditText e = new EditText(this); e.setHint(hint); e.setText(value); return e; }
-  private Button button(String label, Runnable run) {
+  LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
+  EditText field(String hint, String value) { EditText e = new EditText(this); e.setHint(hint); e.setText(value); return e; }
+  Button button(String label, Runnable run) {
     Button b = new Button(this);
     b.setText(label);
     b.setAllCaps(false);
     b.setOnClickListener(v -> run.run());
     return b;
   }
-  private static String text(EditText e) { return e.getText().toString().trim(); }
-  private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
-  private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+  static String text(EditText e) { return e.getText().toString().trim(); }
+  int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+  void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
   @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else openWords(); }
   @Override protected void onDestroy() { tts.shutdown(); web.destroy(); super.onDestroy(); }
 }
