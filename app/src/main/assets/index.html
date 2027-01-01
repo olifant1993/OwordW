@@ -36,10 +36,14 @@ textarea{resize:none;overflow:hidden}textarea#bk{overflow:auto}.flash h2,.flash 
 @font-face{font-family:OwordTitle;src:url(title.ttf)}
 .logo{background:linear-gradient(#2b7be0,#16479e);border-radius:22px;padding:10px 0 6px;margin:0 0 12px;text-align:center}.logo svg{width:68%;max-width:280px;vertical-align:middle}
 .ftitle{font-family:OwordTitle,system-ui,sans-serif;font-weight:800;font-size:1.9rem;line-height:1.35;text-align:center;color:var(--main);overflow-wrap:anywhere;margin:12px 0}
+#tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:4}#tabs[hidden]{display:none}
+#tabs button{flex:1;border:0;border-radius:0;background:none;padding:6px 0 8px;font-size:.75rem;color:var(--mute)}#tabs span{display:block;font-size:1.5rem;line-height:1.3}#tabs .on{color:var(--main);font-weight:700;box-shadow:inset 0 3px 0 var(--main)}
+body.tabbed main{padding-bottom:90px}
 </style>
 </head>
 <body>
 <main id="app"></main>
+<nav id="tabs" hidden><button class="on"><span>📚</span>Word</button><button id="webTab"><span>🌐</span>Web</button></nav>
 <script>
 const KEY='hoptuvung', GAP=[0,1,2,4,8,16,30,60,90,180,365];
 let D={folders:[{id:1,name:'Tiếng Anh'}],words:[]}, S={v:'home'};
@@ -237,7 +241,6 @@ function render(){
   h+=`<h1 class="logo"><svg viewBox="0 0 280 112" role="img" aria-label="Oword" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="40" cy="46" r="27" stroke="#ffc928" stroke-width="17"/><g stroke="#fffdf6" stroke-width="14"><path d="M88 40l11 32 12-24 12 24 11-32"/><circle cx="164" cy="56" r="16"/><path d="M196 72V40m0 13q3-14 19-13"/><circle cx="244" cy="56" r="16"/><path d="M261 18v54"/></g><path d="M64 100q75-14 158-7" stroke="#ffc928" stroke-width="7"/></svg></h1><div class="row">${btn('lg','Tiếng Anh',0,nl()?'':'p')}${btn('lg','Tiếng Hà Lan',1,nl()?'p':'')}</div>${boxes()}${dirBtn()}
   <div class="row">${btn('study',`Ôn tất cả (${due().length})`,0,'p')}</div>
   ${sortBtn()}${sorted(D.folders.filter(f=>!f.p&&inLg(f))).map(row).join('')}
-  ${window.Android?`<div class="row">${btn('web','🌍 Đọc web & dịch',0,'p')}</div>`:''}
   <div class="row">${btn('newF','📁 Tạo thư mục')}${btn('voiceM','🔊 Giọng đọc')}</div>
   ${window.Android?drive():`<div class="row">${btn('backup','Sao lưu thủ công')}</div>`}`;
  }else if(S.v==='folder'){
@@ -323,7 +326,6 @@ app.onclick=ev=>{
  else if(a==='setSort'){D.sort=t.dataset.i;S.modal=null;save()}
  else if(a==='boxRun'){if(!inF(S.bf).some(w=>w.box===S.b))return;start(S.bf,false,false,S.b)}
  else if(a==='mute'){D.mute=D.mute?0:1;save();if(D.mute)speak([]);else if(S.show)read();if(S.typing&&!S.show)S.keep=val('ans')}
- else if(a==='web'){const out=[],lg=curLg(),walk=p=>D.folders.filter(f=>(f.p||0)===p&&(f.lg||'en')===lg).forEach(f=>{out.push({id:f.id,name:f.name,p});walk(f.id)});walk(0);Android.openWeb(lg,JSON.stringify(out));return}
  else if(a==='close'){S.modal=S.modal==='box'?S.ret:null;S.e=0}
  else if(a==='saveBox'){
   const n=Math.min(999,Math.round(+val('days')));if(!(n>=1))return;
@@ -383,6 +385,16 @@ function importInbox(){
  });
  save();if(S.v==='home'&&!S.modal)render();
 }
+function openWebTab(){
+ const out=[],lg=curLg(),walk=p=>D.folders.filter(f=>(f.p||0)===p&&(f.lg||'en')===lg).forEach(f=>{out.push({id:f.id,name:f.name,p});walk(f.id)});walk(0);Android.openWeb(lg,JSON.stringify(out));
+}
+const drawView=render;
+render=function(){
+ drawView();
+ const on=!!window.Android&&(S.v==='home'||S.v==='folder')&&!S.modal;
+ document.getElementById('tabs').hidden=!on;document.body.classList.toggle('tabbed',on);
+};
+document.getElementById('webTab').onclick=openWebTab;
 render();
 importInbox();
 autoBackup();
