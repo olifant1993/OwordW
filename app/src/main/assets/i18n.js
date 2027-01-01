@@ -1808,5 +1808,45 @@ window.I18N={
 "Ich lerne",
 "Estudiando",
 "Ik leer"
+],
+"Tìm video hoặc dán link YouTube": [
+"Search or paste a YouTube link",
+"搜索或粘贴 YouTube 链接",
+"検索または YouTube リンクを貼り付け",
+"검색 또는 YouTube 링크 붙여넣기",
+"Rechercher ou coller un lien YouTube",
+"Suchen oder YouTube-Link einfügen",
+"Busca o pega un enlace de YouTube",
+"Zoek of plak een YouTube-link"
+],
+"Bật phụ đề (CC)": [
+"Turn on captions (CC)",
+"打开字幕 (CC)",
+"字幕をオン (CC)",
+"자막 켜기 (CC)",
+"Activer les sous-titres (CC)",
+"Untertitel einschalten (CC)",
+"Activar subtítulos (CC)",
+"Ondertiteling aanzetten (CC)"
+],
+"Bấm nút CC để hiện phụ đề. Video không có CC thì không có chữ để chọn.": [
+"Press CC to show captions. Videos without CC have no text to select.",
+"点按 CC 显示字幕。没有字幕的视频无法选字。",
+"CC を押すと字幕が表示されます。字幕のない動画では選択できません。",
+"CC를 눌러 자막을 표시하세요. 자막이 없는 영상은 선택할 글자가 없습니다.",
+"Appuyez sur CC pour les sous-titres. Sans CC, aucun texte à sélectionner.",
+"Drücke CC für Untertitel. Ohne CC gibt es keinen Text zum Markieren.",
+"Pulsa CC para ver subtítulos. Sin CC no hay texto que seleccionar.",
+"Druk op CC voor ondertiteling. Zonder CC is er geen tekst om te selecteren."
+],
+"Hãy chạm vào video rồi bấm nút CC": [
+"Tap the video, then press CC",
+"请点按视频，再点 CC",
+"動画をタップして CC を押してください",
+"영상을 누른 다음 CC를 누르세요",
+"Touchez la vidéo puis CC",
+"Tippe auf das Video und dann auf CC",
+"Toca el vídeo y pulsa CC",
+"Tik op de video en druk op CC"
 ]
 };

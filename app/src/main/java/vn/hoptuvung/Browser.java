@@ -107,7 +107,7 @@ public class Browser extends Activity {
         for (String ad : ADS) block |= host.equals(ad) || host.endsWith("." + ad);
         return block ? new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0])) : null;
       }
-      @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { reading = false; }
+      @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { reading = false; pageStarted(); }
       @Override public void onPageFinished(WebView v, String url) {
         pageDone();
         if (dropHistory) { dropHistory = false; v.clearHistory(); }
@@ -117,7 +117,7 @@ public class Browser extends Activity {
       }
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
         String s = r.getUrl().getScheme();
-        if ("https".equals(s)) return false;
+        if ("https".equals(s)) return !allow(r.getUrl());
         if ("http".equals(s) && r.isForMainFrame()) {
           // Chuyển hướng ngược về http thì chặn hẳn, tránh lặp vô tận
           if (r.isRedirect()) toast(T("Đã chặn trang không an toàn (http)"));
@@ -126,6 +126,7 @@ public class Browser extends Activity {
         return true;
       }
       @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
+        visited(url);
         if (tabIndex() != 1) return;
         if (!address.hasFocus()) address.setText(url);
         prefs.edit().putString("last_" + lg, url).apply();
@@ -176,11 +177,17 @@ public class Browser extends Activity {
   void languageChanged() { dropHistory = true; start(); }
   WebResourceResponse local(android.net.Uri url) { return null; }
   void pageDone() {}
+  void pageStarted() {}
+  void visited(String url) {}
+  boolean allow(android.net.Uri url) { return true; }
+  WebView source() { return web; }
+  void beforeUse() {}
+  void langPicked() {}
 
   void goTab(int n) {
     if (n == 0) { openWords(); return; }
     tts.stop();
-    startActivity(new android.content.Intent(this, n == 1 ? Browser.class : Reader.class)
+    startActivity(new android.content.Intent(this, n == 1 ? Browser.class : n == 3 ? Tube.class : Reader.class)
       .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)
       .putExtra("lg", lg).putExtra("langs", syncLangs()));
     overridePendingTransition(0, 0);
@@ -245,6 +252,7 @@ public class Browser extends Activity {
     if (tabIndex() == 1 && web.getUrl() != null) prefs.edit().putString("last_" + lg, web.getUrl()).apply();
     showLang();
     showFolder();
+    langPicked();
   }
 
   void openWords() {
@@ -328,11 +336,12 @@ public class Browser extends Activity {
       + "while(n.parentElement&&!/^(P|LI|DIV|H[1-6]|TD|BLOCKQUOTE|ARTICLE)$/.test(n.tagName))n=n.parentElement;"
       + "var c=(n.innerText||'').replace(/\\s+/g,' ').split(/(?<=[.!?])\\s+/).find(function(x){return x.indexOf(t)>=0})||t;"
       + "return {t:t.slice(0,3000),c:c.slice(0,600)}})()";
-    web.evaluateJavascript(js, r -> {
+    source().evaluateJavascript(js, r -> {
       try {
         if (r == null || r.equals("null")) { toast(T("Hãy bôi đen từ hoặc đoạn văn trước")); return; }
         JSONObject o = new JSONObject(r);
         String text = o.getString("t"), context = o.getString("c");
+        beforeUse();
         if (mode == 3) speak(text);
         else if (mode == 2) lookup(text);
         else if (prefs.getString("key", "").isEmpty()) { toast(T("Hãy dán API key Gemini trước")); settings(); }
@@ -860,7 +869,7 @@ public class Browser extends Activity {
     EditText key = field(T("API key lấy tại aistudio.google.com"), prefs.getString("key", ""));
     key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
     EditText model = field(T("Tên model"), prefs.getString("model", "gemini-flash-lite-latest"));
-    AlertDialog d = dialog(T("Cài đặt") + " · OwordW 2.7", label(T("API key lấy tại aistudio.google.com")), key, label(T("Tên model")), model);
+    AlertDialog d = dialog(T("Cài đặt") + " · OwordW 3.0", label(T("API key lấy tại aistudio.google.com")), key, label(T("Tên model")), model);
     d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
       String name = text(model).isEmpty() ? "gemini-flash-lite-latest" : text(model);
       prefs.edit().putString("key", text(key)).putString("model", name).apply();
