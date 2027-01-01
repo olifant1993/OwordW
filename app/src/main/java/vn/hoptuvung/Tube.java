@@ -14,9 +14,8 @@ import org.json.*;
 public class Tube extends Browser {
   WebView panel;
   LinearLayout subs, searchRow;
-  Button ccButton, sizeButton, moreButton;
-  boolean more;
-  static final float[] ZOOM = {1f, 1.35f, 1.7f};
+  Button ccButton;
+  boolean signedInBefore, signingIn;
   final Handler timer = new Handler(Looper.getMainLooper());
   Captions captions = new Captions();
   String video = "", trackUrl = "";
@@ -39,7 +38,7 @@ public class Tube extends Browser {
     + "document.querySelectorAll('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button').forEach(function(b){b.click()})}"
     + "else if(was){was=false;v.muted=muted;v.playbackRate=rate}},300)})()";
 
-  // Trang xem video: chỉ giữ trình phát, cho nó phủ kín khung; __owz là độ phóng to
+  // Trang xem video: chỉ giữ trình phát, cho nó phủ kín khung
   static final String STYLE = "(function(){var s=document.getElementById('ow-css');if(!s){s=document.createElement('style');s.id='ow-css';"
     + "(document.head||document.documentElement).appendChild(s)}"
     + "var c='ytm-promoted-sparkles-web-renderer,ytm-promoted-video-renderer,ytm-companion-ad-renderer,ytm-companion-slot,ad-slot-renderer,"
@@ -49,15 +48,18 @@ public class Tube extends Browser {
     + "ytm-engagement-panel,ytm-single-column-watch-next-results-renderer,.watch-below-the-player,.caption-window{display:none!important}"
     + "#player-container-id,.player-container{position:fixed!important;top:0!important;left:0!important;width:100vw!important;"
     + "height:100vh!important;max-height:none!important;padding:0!important;background:#000;z-index:3}"
-    + "#player,#movie_player,.html5-video-container{width:100%!important;height:100%!important;max-height:none!important;overflow:hidden!important}"
-    + "video{width:100%!important;height:100%!important;left:0!important;top:0!important;object-fit:contain!important;"
-    + "transform:scale('+(window.__owz||1)+')!important}';"
+    + "#player,#movie_player,.html5-video-player,.html5-video-container{width:100%!important;height:100%!important;max-height:none!important;"
+    + "margin:0!important;padding:0!important;top:0!important;left:0!important;overflow:hidden!important}html,body,ytm-app{margin:0!important;padding:0!important}"
+    + "video{width:100%!important;height:100%!important;left:0!important;top:0!important;object-fit:contain!important}';"
     + "if(s.textContent!=c){s.textContent=c;dispatchEvent(new Event('resize'))}})()";
 
   // Đọc thời gian, chiều cao khung video và phụ đề đang hiện
   static final String STATE = "(function(){var v=document.querySelector('video'),m=document.getElementById('movie_player');"
     + "if(!v||!m)return null;var l=[];if(!m.classList.contains('ad-showing'))"
     + "document.querySelectorAll('.caption-visual-line').forEach(function(x){l.push(x.textContent)});"
+    + "var c=document.getElementById('player-container-id')||document.querySelector('.player-container');"
+    + "if(c&&!document.fullscreenElement){var d=v.getBoundingClientRect().top;if(Math.abs(d)>1){scrollTo(0,0);d=v.getBoundingClientRect().top;"
+    + "if(Math.abs(d)>1)c.style.setProperty('top',((parseFloat(c.style.top)||0)-d)+'px','important')}}"
     + "return {t:v.currentTime,ad:m.classList.contains('ad-showing'),l:l}})()";
 
   static final String PAGE = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><style>"
@@ -91,16 +93,9 @@ public class Tube extends Browser {
     folderBar.setLayoutParams(chip);
 
     subs = column();
-    LinearLayout tools = new LinearLayout(this);
-    sizeButton = tool(() -> {
-      prefs.edit().putInt("zoom", (prefs.getInt("zoom", 0) + 1) % ZOOM.length).apply();
-      style();
-      labels();
-    });
-    moreButton = tool(() -> { more = !more; labels(); });
-    ccButton = tool(() -> captionsOn());
-    for (Button b : new Button[]{sizeButton, moreButton, ccButton}) tools.addView(b, new LinearLayout.LayoutParams(0, dp(40), 1));
-    subs.addView(tools);
+    ccButton = button(T("Bật CC"), () -> captionsOn());
+    ccButton.setAllCaps(false);
+    subs.addView(ccButton, new LinearLayout.LayoutParams(-1, dp(40)));
     panel = new WebView(this);
     panel.getSettings().setJavaScriptEnabled(true);
     panel.setWebViewClient(new WebViewClient() {
@@ -115,32 +110,10 @@ public class Tube extends Browser {
       @Override public void onPageFinished(WebView v, String url) { panelReady = true; draw(); }
     });
     panel.loadDataWithBaseURL(null, PAGE, "text/html", "UTF-8", null);
-    subs.addView(panel, new LinearLayout.LayoutParams(-1, dp(140)));
+    subs.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1));
     subs.setVisibility(View.GONE);
-    root.addView(subs, root.indexOfChild(bottom), new LinearLayout.LayoutParams(-1, -2));
-    labels();
+    root.addView(subs, root.indexOfChild(bottom), new LinearLayout.LayoutParams(-1, 0, 1));
   }
-
-  Button tool(Runnable action) {
-    Button b = button("", action);
-    b.setAllCaps(false);
-    b.setTextSize(13);
-    b.setPadding(0, 0, 0, 0);
-    return b;
-  }
-
-  // Thu gọn: vừa đủ 2 câu, phần còn lại dành cho video
-  void labels() {
-    String[] size = {T("Vừa"), T("To"), T("Rất to")};
-    sizeButton.setText("🔍 " + T("Video: {0}", size[prefs.getInt("zoom", 0)]));
-    moreButton.setText(more ? "▼ " + T("Thu gọn") : "▲ " + T("Thêm phụ đề"));
-    ccButton.setText(T("Bật CC"));
-    ViewGroup.LayoutParams p = panel.getLayoutParams();
-    p.height = dp(more ? 320 : 140);
-    panel.setLayoutParams(p);
-  }
-
-  void style() { web.evaluateJavascript("window.__owz=" + ZOOM[prefs.getInt("zoom", 0)] + ";" + STYLE, null); }
 
   @Override void showFolder() {
     super.showFolder();
@@ -184,8 +157,8 @@ public class Tube extends Browser {
     return h.equals("youtu.be") || h.equals("youtube.com") || h.endsWith(".youtube.com");
   }
 
-  // Tab này chỉ đi trong YouTube và trang đồng ý cookie của Google
-  @Override boolean allow(Uri u) { return youtube(u) || String.valueOf(u.getHost()).endsWith(".google.com"); }
+  // Tab này chỉ đi trong YouTube và các trang đăng nhập, đồng ý cookie của Google (kể cả google.com.vn, google.co.th…)
+  @Override boolean allow(Uri u) { return youtube(u) || String.valueOf(u.getHost()).matches("(.+\\.)?google(\\.com?)?\\.[a-z]{2,3}"); }
 
   // Chạy trên luồng nền cho mọi yêu cầu mạng của trang
   @Override WebResourceResponse local(Uri u) {
@@ -201,7 +174,7 @@ public class Tube extends Browser {
   }
 
   @Override void pageStarted() { web.evaluateJavascript(BLOCK, null); }
-  @Override void pageDone() { web.evaluateJavascript(BLOCK, null); style(); }
+  @Override void pageDone() { web.evaluateJavascript(BLOCK, null); web.evaluateJavascript(STYLE, null); }
 
   // YouTube đổi video mà không tải lại trang nên theo dõi địa chỉ
   @Override void visited(String url) {
@@ -216,7 +189,47 @@ public class Tube extends Browser {
     boolean watch = !video.isEmpty();
     searchRow.setVisibility(watch ? View.GONE : View.VISIBLE);
     subs.setVisibility(watch ? View.VISIBLE : View.GONE);
-    style();
+    // Khung video đúng tỉ lệ 16:9 nên không còn viền đen, phần còn lại là phụ đề
+    height(watch ? getResources().getDisplayMetrics().widthPixels * 9 / 16 : 0);
+    web.evaluateJavascript(STYLE, null);
+    afterSignIn(u);
+  }
+
+  static String cookies(String url) { return String.valueOf(android.webkit.CookieManager.getInstance().getCookie(url)); }
+
+  // Đăng nhập xong mà trang đứng yên thì tự đưa về trang chủ YouTube
+  void afterSignIn(Uri u) {
+    String host = String.valueOf(u.getHost());
+    if (youtube(u)) {
+      // accounts.youtube.com chỉ là trạm trung chuyển khi đăng nhập
+      if (!host.startsWith("accounts.")) { signingIn = false; return; }
+    } else if (host.startsWith("myaccount.")) {
+      signingIn = false;
+      web.post(() -> web.loadUrl("https://m.youtube.com/"));
+      return;
+    }
+    if (signingIn) return;
+    signingIn = true;
+    signedInBefore = cookies("https://accounts.google.com").contains("SAPISID=");
+    if (!signedInBefore) timer.postDelayed(() -> watchSignIn(0), 2000);
+  }
+
+  void watchSignIn(int stuck) {
+    if (!signingIn) return;
+    boolean done = cookies("https://accounts.google.com").contains("SAPISID=");
+    // chờ thêm vài giây để trang tự chuyển trước
+    if (done && stuck >= 2) { signingIn = false; web.loadUrl("https://m.youtube.com/"); }
+    else timer.postDelayed(() -> watchSignIn(done ? stuck + 1 : 0), 2000);
+  }
+
+  // 0 nghĩa là trang YouTube chiếm hết phần còn lại
+  void height(int px) {
+    LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) web.getLayoutParams();
+    float weight = px == 0 ? 1 : 0;
+    if (p.height == px && p.weight == weight) return;
+    p.height = px;
+    p.weight = weight;
+    web.setLayoutParams(p);
   }
 
   void reset() {
@@ -309,7 +322,7 @@ public class Tube extends Browser {
         panel.evaluateJavascript("now(" + t + ")", null);
         // Tự bật phụ đề một lần khi mở video
         if (++ticks == 8 && captions.lines.isEmpty()) captionsOn();
-        if (ticks % 5 == 0) style();
+        if (ticks % 5 == 0) web.evaluateJavascript(STYLE, null);
       } catch (JSONException e) {}
     });
   }
@@ -332,8 +345,10 @@ public class Tube extends Browser {
 
   @Override protected void onPause() {
     play("v.pause()");
+    android.webkit.CookieManager.getInstance().flush();
     running = false;
     timer.removeCallbacksAndMessages(null);
+    signingIn = false;
     super.onPause();
   }
 
