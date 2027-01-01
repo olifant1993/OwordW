@@ -78,7 +78,7 @@ public class Browser extends Activity {
       }
       @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
         if (!address.hasFocus()) address.setText(url);
-        prefs.edit().putString("last", url).apply();
+        prefs.edit().putString("last_" + lg, url).apply();
       }
     });
     String[] labels = {"📖\nĐọc sạch", "🤖\nDịch AI", "🔤\nGoogle dịch", "＋\nThêm từ"};
@@ -103,7 +103,7 @@ public class Browser extends Activity {
     root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
     root.addView(bottom);
     setContentView(root);
-    web.loadUrl(prefs.getString("last", "https://www.google.com"));
+    web.loadUrl(prefs.getString("last_" + lg, "https://www.google.com"));
   }
 
   private void go() {
@@ -375,6 +375,35 @@ public class Browser extends Activity {
       if (text(w).isEmpty() || text(m).isEmpty()) { toast("Cần nhập từ và nghĩa"); return; }
       if (save(text(w), text(m), text(x), text(mx), chosen(on))) d.dismiss();
     });
+    fillMeaning(selection, m);
+  }
+
+  // Điền nghĩa sau khi mở phiếu, không ghi đè nếu người dùng đã tự gõ
+  private void fillMeaning(String text, EditText meaning) {
+    meaning.setHint("Đang lấy nghĩa từ Google Dịch…");
+    final String from = lg;
+    new Thread(() -> {
+      StringBuilder found = new StringBuilder();
+      try {
+        HttpURLConnection c = (HttpURLConnection) new URL("https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&tl=vi&sl="
+          + from + "&q=" + android.net.Uri.encode(text)).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(10000);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (InputStream in = c.getInputStream()) {
+          byte[] buf = new byte[4096];
+          for (int n; (n = in.read(buf)) > 0; ) bytes.write(buf, 0, n);
+        }
+        JSONArray parts = new JSONArray(bytes.toString("UTF-8")).getJSONArray(0);
+        for (int i = 0; i < parts.length(); i++) found.append(parts.getJSONArray(i).getString(0));
+      } catch (Exception e) { found.setLength(0); }
+      runOnUiThread(() -> {
+        if (isFinishing() || isDestroyed()) return;
+        meaning.setHint("Nghĩa tiếng Việt");
+        if (found.length() == 0) toast("Không lấy được nghĩa, bạn hãy tự nhập");
+        else if (text(meaning).isEmpty()) meaning.setText(found.toString().trim());
+      });
+    }).start();
   }
 
   private String[] typeNames() { return lg.equals("nl") ? DUTCH : TYPES; }
@@ -437,7 +466,9 @@ public class Browser extends Activity {
           + (lg.equals("nl")
             ? "For an IRREGULAR or strong Dutch verb (including separable ones), w MUST list all forms in this pattern: "
               + "infinitive – ik form – hij form, past singular – past plural, past participle. "
-              + "Examples: \"gaan – ga – gaat, ging – gingen, gegaan\"; \"inslaan – sla in – slaat in, sloeg in – sloegen in, ingeslagen\". "
+              + "Examples: \"gaan – ga – gaat, ging – gingen, gegaan\"; \"afsteken – af steek – af steekt, af stak – af staken, afgestoken\"; \"inslaan – in sla – in slaat, in sloeg – in sloegen, ingeslagen\". "
+              + "In w, every finite form of a separable verb MUST put the particle FIRST (write \"af stak\", never \"stak af\"). "
+              + "This notation is for w only; sentences keep normal Dutch word order. "
               + "For a regular (weak) verb, w is only the infinitive."
             : "For an IRREGULAR English verb (including phrasal verbs), w MUST be: base – past simple – past participle, "
               + "such as \"take – took – taken\" or \"give up – gave up – given up\". For a regular verb, w is only the base form.");
