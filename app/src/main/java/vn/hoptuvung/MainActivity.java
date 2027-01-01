@@ -13,6 +13,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
   private TextToSpeech tts;
   private WebView web;
+  private android.view.View tabs;
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
     tts = new TextToSpeech(this, status -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("if(S.v==='home')render()", null); }));
@@ -21,7 +22,12 @@ public class MainActivity extends Activity {
     w.getSettings().setJavaScriptEnabled(true);
     w.getSettings().setDomStorageEnabled(true);
     w.addJavascriptInterface(this, "Android");
-    setContentView(w);
+    android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+    root.setOrientation(android.widget.LinearLayout.VERTICAL);
+    root.addView(w, new android.widget.LinearLayout.LayoutParams(-1, 0, 1));
+    tabs = Tabs.create(this, false, () -> web.evaluateJavascript("openWebTab()", null));
+    root.addView(tabs);
+    setContentView(root);
     w.loadUrl("file:///android_asset/index.html");
   }
   @JavascriptInterface public void speak(String text, String lang, float rate, float pitch, String voice) {
@@ -41,6 +47,9 @@ public class MainActivity extends Activity {
     } catch (Exception e) {}
     return a.toString();
   }
+  // Thứ tự quyết định mã yêu cầu chọn file, chỉ được thêm vào cuối
+  private static final String[] CODES = {"en", "nl", "fr", "de", "es", "it", "pt", "ru", "zh", "ja", "ko", "th", "vi"};
+  private static final String[] FILES = {"anh", "ha-lan", "phap", "duc", "tay-ban-nha", "y", "bo-dao-nha", "nga", "trung", "nhat", "han", "thai", "viet"};
   private final Map<String, String> pending = new HashMap<>();
   private Uri saved(String lg) { String s = getPreferences(0).getString("xlsx_" + lg, null); return s == null ? null : Uri.parse(s); }
   private void js(String fn, String arg) {
@@ -48,10 +57,10 @@ public class MainActivity extends Activity {
   }
   private void pick(String action, int code) {
     Intent i = new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType(code % 10 == 1 ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "*/*");
-    if (code % 10 == 1) i.putExtra(Intent.EXTRA_TITLE, code > 10 ? "owordw-tieng-ha-lan.xlsx" : "owordw-tieng-anh.xlsx");
+    if (code % 10 == 1) i.putExtra(Intent.EXTRA_TITLE, "owordw-tieng-" + FILES[code / 10] + ".xlsx");
     runOnUiThread(() -> startActivityForResult(i, code));
   }
-  private static int base(String lg) { return lg.equals("nl") ? 10 : 0; }
+  private static int base(String lg) { return Math.max(0, Arrays.asList(CODES).indexOf(lg)) * 10; }
   @JavascriptInterface public void driveBackup(String json, String lg) {
     pending.put(lg, json);
     Uri u = saved(lg);
@@ -98,7 +107,7 @@ public class MainActivity extends Activity {
     if (result != RESULT_OK || data == null) return;
     Uri u = data.getData();
     if (code == 3) { read(u, "merge", ""); return; }
-    String lg = code > 10 ? "nl" : "en";
+    String lg = CODES[code / 10];
     try {
       getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
       getPreferences(0).edit().putString("xlsx_" + lg, u.toString()).apply();
@@ -138,7 +147,14 @@ public class MainActivity extends Activity {
   @Override public void onBackPressed() {
     web.evaluateJavascript("window.goBack ? goBack() : false", r -> { if (!"true".equals(r)) finishAffinity(); });
   }
-  @JavascriptInterface public void openWeb(String lg, String folders, String voice) { startActivity(new Intent(this, Browser.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT).putExtra("lg", lg).putExtra("folders", folders).putExtra("voice", voice)); }
+  @JavascriptInterface public void showTabs(boolean show) {
+    runOnUiThread(() -> tabs.setVisibility(show ? android.view.View.VISIBLE : android.view.View.GONE));
+  }
+  @JavascriptInterface public void openWeb(String lg, String folders, String voice) { runOnUiThread(() -> {
+    startActivity(new Intent(this, Browser.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NO_ANIMATION)
+      .putExtra("lg", lg).putExtra("folders", folders).putExtra("voice", voice));
+    overridePendingTransition(0, 0);
+  }); }
   @JavascriptInterface public String takeInbox() {
     android.content.SharedPreferences p = getSharedPreferences("reader", 0);
     String s = p.getString("inbox", "[]");
