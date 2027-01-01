@@ -323,7 +323,7 @@ app.onclick=ev=>{
  else if(a==='setSort'){D.sort=t.dataset.i;S.modal=null;save()}
  else if(a==='boxRun'){if(!inF(S.bf).some(w=>w.box===S.b))return;start(S.bf,false,false,S.b)}
  else if(a==='mute'){D.mute=D.mute?0:1;save();if(D.mute)speak([]);else if(S.show)read();if(S.typing&&!S.show)S.keep=val('ans')}
- else if(a==='web'){Android.openWeb(curLg());return}
+ else if(a==='web'){const out=[],lg=curLg(),walk=(p,path)=>D.folders.filter(f=>(f.p||0)===p&&(f.lg||'en')===lg).forEach(f=>{out.push({id:f.id,name:path+f.name});walk(f.id,path+f.name+' / ')});walk(0,'');Android.openWeb(lg,JSON.stringify(out));return}
  else if(a==='close'){S.modal=S.modal==='box'?S.ret:null;S.e=0}
  else if(a==='saveBox'){
   const n=Math.min(999,Math.round(+val('days')));if(!(n>=1))return;
@@ -375,8 +375,8 @@ function importInbox(){
  if(!window.Android)return;
  const list=JSON.parse(Android.takeInbox());if(!list.length)return;
  let n=Date.now();
- list.forEach(({lg,w,m,x,mx,t})=>{
-  let f=D.folders.find(o=>!o.p&&(o.lg||'en')===lg&&o.name==='Đọc web');
+ list.forEach(({lg,dir,w,m,x,mx,t})=>{
+  let f=D.folders.find(o=>o.id===dir&&(o.lg||'en')===lg)||D.folders.find(o=>!o.p&&(o.lg||'en')===lg&&o.name==='Đọc web');
   if(!f){f={id:++n,name:'Đọc web',p:0,lg};D.folders.push(f)}
   if(!D.words.some(o=>o.f===f.id&&o.w===w&&o.m===m))D.words.push({id:++n,f:f.id,w,m,x,mx,t:types(t).join(','),box:0,due:Date.now()});
  });
