@@ -14,12 +14,14 @@ import org.json.*;
 public class Tube extends Browser {
   WebView panel;
   LinearLayout subs, searchRow;
-  Button ccButton;
+  Button ccButton, sizeButton, moreButton;
+  boolean more;
+  static final float[] ZOOM = {1f, 1.35f, 1.7f};
   final Handler timer = new Handler(Looper.getMainLooper());
   Captions captions = new Captions();
   String video = "", trackUrl = "";
   boolean full, panelReady, changed, running;
-  int videoHeight, ticks;
+  int ticks;
   View fullView;
   WebChromeClient.CustomViewCallback fullDone;
 
@@ -37,24 +39,29 @@ public class Tube extends Browser {
     + "document.querySelectorAll('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button').forEach(function(b){b.click()})}"
     + "else if(was){was=false;v.muted=muted;v.playbackRate=rate}},300)})()";
 
+  // Trang xem video: chỉ giữ trình phát, cho nó phủ kín khung; __owz là độ phóng to
   static final String STYLE = "(function(){var s=document.getElementById('ow-css');if(!s){s=document.createElement('style');s.id='ow-css';"
     + "(document.head||document.documentElement).appendChild(s)}"
     + "var c='ytm-promoted-sparkles-web-renderer,ytm-promoted-video-renderer,ytm-companion-ad-renderer,ytm-companion-slot,ad-slot-renderer,"
     + "ytm-ad-slot-renderer,ytm-rich-item-renderer:has(ad-slot-renderer),ytm-statement-banner-renderer,ytm-mealbar-promo-renderer{display:none!important}';"
-    + "if(location.pathname=='/watch')c+='ytm-mobile-topbar-renderer,header.mobile-topbar-header,ytm-pivot-bar-renderer,"
+    + "if(location.pathname=='/watch'&&!document.fullscreenElement)c+='ytm-mobile-topbar-renderer,header.mobile-topbar-header,ytm-pivot-bar-renderer,"
     + "ytm-slim-video-metadata-section-renderer,ytm-item-section-renderer,ytm-comments-entry-point-header-renderer,"
-    + "ytm-engagement-panel,ytm-single-column-watch-next-results-renderer{display:none!important}"
-    + "#player-container-id,.player-container{top:0!important}.watch-below-the-player{display:none!important}';"
-    + "if(s.textContent!=c)s.textContent=c})()";
+    + "ytm-engagement-panel,ytm-single-column-watch-next-results-renderer,.watch-below-the-player,.caption-window{display:none!important}"
+    + "#player-container-id,.player-container{position:fixed!important;top:0!important;left:0!important;width:100vw!important;"
+    + "height:100vh!important;max-height:none!important;padding:0!important;background:#000;z-index:3}"
+    + "#player,#movie_player,.html5-video-container{width:100%!important;height:100%!important;max-height:none!important;overflow:hidden!important}"
+    + "video{width:100%!important;height:100%!important;left:0!important;top:0!important;object-fit:contain!important;"
+    + "transform:scale('+(window.__owz||1)+')!important}';"
+    + "if(s.textContent!=c){s.textContent=c;dispatchEvent(new Event('resize'))}})()";
 
   // Đọc thời gian, chiều cao khung video và phụ đề đang hiện
   static final String STATE = "(function(){var v=document.querySelector('video'),m=document.getElementById('movie_player');"
     + "if(!v||!m)return null;var l=[];if(!m.classList.contains('ad-showing'))"
     + "document.querySelectorAll('.caption-visual-line').forEach(function(x){l.push(x.textContent)});"
-    + "return {t:v.currentTime,h:Math.round(m.getBoundingClientRect().bottom),ad:m.classList.contains('ad-showing'),l:l}})()";
+    + "return {t:v.currentTime,ad:m.classList.contains('ad-showing'),l:l}})()";
 
   static final String PAGE = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><style>"
-    + "body{font:18px/1.55 sans-serif;margin:0;padding:6px 10px 40vh;color:#1d2b2e;background:#fff}"
+    + "body{font:17px/1.45 sans-serif;margin:0;padding:6px 10px 40vh;color:#1d2b2e;background:#fff}"
     + "div.l{display:flex;gap:10px;padding:7px 6px;border-radius:10px}div.on{background:#d9eff1}"
     + "a{user-select:none;-webkit-user-select:none;text-decoration:none;color:#0f6e78;font-size:13px;font-weight:bold;min-width:48px;padding-top:3px}"
     + "p{margin:0;flex:1}#hint{color:#667;font-size:15px;padding:8px}"
@@ -66,7 +73,8 @@ public class Tube extends Browser {
     + "var p=document.createElement('p');p.textContent=x[1];d.appendChild(k);d.appendChild(p);box.appendChild(d);times.push(x[0])});cur=-1;return true}"
     + "function now(t){var i=-1;while(i+1<times.length&&times[i+1]<=t+0.3)i++;if(i==cur)return;"
     + "if(box.children[cur])box.children[cur].className='l';cur=i;var d=box.children[i];if(!d)return;d.className='l on';"
-    + "if(!String(getSelection())&&Date.now()-touched>4000)d.scrollIntoView({block:'center',behavior:'smooth'})}"
+    + "if(!String(getSelection())&&Date.now()-touched>4000)d.scrollIntoView({block:innerHeight<240?'start':'center',behavior:'smooth'})}"
+    + "addEventListener('resize',function(){cur=-1});"
     + "addEventListener('touchmove',function(){touched=Date.now()});var had=false;"
     + "document.addEventListener('selectionchange',function(){var h=!!String(getSelection());if(h&&!had)location.href='ow://pause';had=h})</script>";
 
@@ -79,13 +87,20 @@ public class Tube extends Browser {
     folderBar.setMaxLines(1);
     folderBar.setText("📁 " + folderName() + "  ▾");
     ViewGroup.LayoutParams chip = folderBar.getLayoutParams();
-    chip.height = dp(42);
+    chip.height = dp(36);
     folderBar.setLayoutParams(chip);
 
     subs = column();
-    ccButton = button(T("Bật phụ đề (CC)"), () -> captionsOn());
-    ccButton.setAllCaps(false);
-    subs.addView(ccButton, new LinearLayout.LayoutParams(-1, dp(44)));
+    LinearLayout tools = new LinearLayout(this);
+    sizeButton = tool(() -> {
+      prefs.edit().putInt("zoom", (prefs.getInt("zoom", 0) + 1) % ZOOM.length).apply();
+      style();
+      labels();
+    });
+    moreButton = tool(() -> { more = !more; labels(); });
+    ccButton = tool(() -> captionsOn());
+    for (Button b : new Button[]{sizeButton, moreButton, ccButton}) tools.addView(b, new LinearLayout.LayoutParams(0, dp(40), 1));
+    subs.addView(tools);
     panel = new WebView(this);
     panel.getSettings().setJavaScriptEnabled(true);
     panel.setWebViewClient(new WebViewClient() {
@@ -100,10 +115,32 @@ public class Tube extends Browser {
       @Override public void onPageFinished(WebView v, String url) { panelReady = true; draw(); }
     });
     panel.loadDataWithBaseURL(null, PAGE, "text/html", "UTF-8", null);
-    subs.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1));
+    subs.addView(panel, new LinearLayout.LayoutParams(-1, dp(140)));
     subs.setVisibility(View.GONE);
-    root.addView(subs, root.indexOfChild(bottom), new LinearLayout.LayoutParams(-1, 0, 1));
+    root.addView(subs, root.indexOfChild(bottom), new LinearLayout.LayoutParams(-1, -2));
+    labels();
   }
+
+  Button tool(Runnable action) {
+    Button b = button("", action);
+    b.setAllCaps(false);
+    b.setTextSize(13);
+    b.setPadding(0, 0, 0, 0);
+    return b;
+  }
+
+  // Thu gọn: vừa đủ 2 câu, phần còn lại dành cho video
+  void labels() {
+    String[] size = {T("Vừa"), T("To"), T("Rất to")};
+    sizeButton.setText("🔍 " + T("Video: {0}", size[prefs.getInt("zoom", 0)]));
+    moreButton.setText(more ? "▼ " + T("Thu gọn") : "▲ " + T("Thêm phụ đề"));
+    ccButton.setText(T("Bật CC"));
+    ViewGroup.LayoutParams p = panel.getLayoutParams();
+    p.height = dp(more ? 320 : 140);
+    panel.setLayoutParams(p);
+  }
+
+  void style() { web.evaluateJavascript("window.__owz=" + ZOOM[prefs.getInt("zoom", 0)] + ";" + STYLE, null); }
 
   @Override void showFolder() {
     super.showFolder();
@@ -164,7 +201,7 @@ public class Tube extends Browser {
   }
 
   @Override void pageStarted() { web.evaluateJavascript(BLOCK, null); }
-  @Override void pageDone() { web.evaluateJavascript(BLOCK, null); web.evaluateJavascript(STYLE, null); }
+  @Override void pageDone() { web.evaluateJavascript(BLOCK, null); style(); }
 
   // YouTube đổi video mà không tải lại trang nên theo dõi địa chỉ
   @Override void visited(String url) {
@@ -179,20 +216,7 @@ public class Tube extends Browser {
     boolean watch = !video.isEmpty();
     searchRow.setVisibility(watch ? View.GONE : View.VISIBLE);
     subs.setVisibility(watch ? View.VISIBLE : View.GONE);
-    if (watch) height(videoHeight > 0 ? videoHeight : getResources().getDisplayMetrics().widthPixels * 9 / 16);
-    else height(0);
-    web.evaluateJavascript(STYLE, null);
-  }
-
-  // 0 nghĩa là trang YouTube chiếm hết phần còn lại
-  void height(int px) {
-    LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) web.getLayoutParams();
-    int h = px;
-    float weight = px == 0 ? 1 : 0;
-    if (p.height == h && p.weight == weight) return;
-    p.height = h;
-    p.weight = weight;
-    web.setLayoutParams(p);
+    style();
   }
 
   void reset() {
@@ -276,19 +300,16 @@ public class Tube extends Browser {
       try {
         if (r == null || r.equals("null")) return;
         JSONObject o = new JSONObject(r);
-        int h = Math.round(o.optInt("h") * getResources().getDisplayMetrics().density);
-        int width = getResources().getDisplayMetrics().widthPixels;
-        if (h > width / 3 && h <= width) { videoHeight = h; height(h); }
         if (o.optBoolean("ad") || video.isEmpty()) return;
         double t = o.optDouble("t");
         JSONArray l = o.getJSONArray("l");
-        boolean more = false;
-        if (!full) for (int i = 0; i < l.length(); i++) more |= captions.see(t, l.getString(i));
-        if (more || changed) draw();
+        boolean added = false;
+        if (!full) for (int i = 0; i < l.length(); i++) added |= captions.see(t, l.getString(i));
+        if (added || changed) draw();
         panel.evaluateJavascript("now(" + t + ")", null);
         // Tự bật phụ đề một lần khi mở video
         if (++ticks == 8 && captions.lines.isEmpty()) captionsOn();
-        if (ticks % 10 == 0) web.evaluateJavascript(STYLE, null);
+        if (ticks % 5 == 0) style();
       } catch (JSONException e) {}
     });
   }

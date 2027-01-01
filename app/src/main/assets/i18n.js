@@ -1848,5 +1848,85 @@ window.I18N={
 "Tippe auf das Video und dann auf CC",
 "Toca el vídeo y pulsa CC",
 "Tik op de video en druk op CC"
+],
+"Nhấp vào box để điều chỉnh số ngày học lại từ hoặc ôn từ trong box": [
+"Tap a box to change its review interval or review its words",
+"点按盒子可调整复习天数或复习盒中单词",
+"ボックスをタップして復習日数の変更や単語の復習ができます",
+"상자를 눌러 복습 간격을 바꾸거나 단어를 복습하세요",
+"Touchez une boîte pour régler son délai ou réviser ses mots",
+"Tippe auf eine Box, um das Intervall zu ändern oder die Wörter zu wiederholen",
+"Toca una caja para cambiar sus días o repasar sus palabras",
+"Tik op een doos om het interval te wijzigen of de woorden te herhalen"
+],
+"Vừa": [
+"Fit",
+"适中",
+"標準",
+"맞춤",
+"Ajusté",
+"Passend",
+"Ajustado",
+"Passend"
+],
+"To": [
+"Large",
+"大",
+"大",
+"크게",
+"Grand",
+"Groß",
+"Grande",
+"Groot"
+],
+"Rất to": [
+"Extra large",
+"特大",
+"特大",
+"아주 크게",
+"Très grand",
+"Sehr groß",
+"Muy grande",
+"Extra groot"
+],
+"Video: {0}": [
+"Video: {0}",
+"视频：{0}",
+"動画：{0}",
+"영상: {0}",
+"Vidéo : {0}",
+"Video: {0}",
+"Vídeo: {0}",
+"Video: {0}"
+],
+"Thu gọn": [
+"Less",
+"收起",
+"閉じる",
+"접기",
+"Réduire",
+"Weniger",
+"Menos",
+"Minder"
+],
+"Thêm phụ đề": [
+"More lines",
+"更多字幕",
+"字幕を増やす",
+"자막 더 보기",
+"Plus de lignes",
+"Mehr Zeilen",
+"Más líneas",
+"Meer regels"
+],
+"Bật CC": [
+"CC on",
+"开字幕",
+"CC オン",
+"CC 켜기",
+"Activer CC",
+"CC an",
+"Activar CC",
+"CC aan"
 ]
 };

@@ -24,6 +24,7 @@ button.p{background:var(--main);color:var(--on);border-color:var(--main);font-we
 .boxes{display:flex;gap:6px;align-items:flex-end;margin:12px 0}
 .box{flex:1;text-align:center;border:2px solid var(--main);border-top:8px solid var(--hi);border-radius:4px 4px 10px 10px;background:var(--card);padding:6px 0}
 .box b{display:block;font-size:1.4rem}
+.group{border:1.5px solid color-mix(in srgb,var(--mute) 35%,transparent);border-radius:14px;padding:10px 8px;margin:12px 0}.group>small{text-align:center;line-height:1.4}.group .boxes{margin:8px 0 0}
 .flash{background:var(--card);border-radius:14px;border-top:10px solid var(--hi);min-height:240px;padding:24px;text-align:center;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere}
 .flash h2{font-size:2rem;margin:0 0 8px}
 textarea{resize:none;overflow:hidden}textarea#bk{overflow:auto}.flash h2,.flash p,.item small{white-space:pre-wrap}
@@ -110,7 +111,7 @@ const due=f=>inF(f).filter(w=>w.due<=Date.now());
 const val=id=>document.getElementById(id).value.trim();
 const btn=(a,t,i='',c='')=>`<button class="${c}" data-a="${a}" data-i="${i}">${t}</button>`;
 const gap=b=>(D.gap||[])[b]??GAP[b];
-const boxes=f=>`<p><small>${T('Từ mới chưa học')}: <b>${inF(f).filter(w=>!w.box).length}</b></small></p><div class="boxes">${GAP.slice(1).map((_,i)=>i+1).map(b=>`<div class="box" data-a="box" data-i="${b}"><b>${inF(f).filter(w=>w.box===b).length}</b><small>${T('Hộp {0}',b)}</small><small>${T('{0} ngày',gap(b))}</small></div>`).join('')}</div>`;
+const boxes=f=>`<p><small>${T('Từ mới chưa học')}: <b>${inF(f).filter(w=>!w.box).length}</b></small></p><div class="group"><small>${T('Nhấp vào box để điều chỉnh số ngày học lại từ hoặc ôn từ trong box')}</small><div class="boxes">${GAP.slice(1).map((_,i)=>i+1).map(b=>`<div class="box" data-a="box" data-i="${b}"><b>${inF(f).filter(w=>w.box===b).length}</b><small>${T('Hộp {0}',b)}</small><small>${T('{0} ngày',gap(b))}</small></div>`).join('')}</div></div>`;
 
 const dirBtn=()=>`<div class="row">${btn('dir',D.vi?T('Đang học: {0} → {1} (bấm để đổi)',natives(),LN()):T('Đang học: {0} → {1} (bấm để đổi)',LN(),natives()))}</div>`;
 const opt=(v,t,cur)=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${t}</option>`;
