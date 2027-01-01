@@ -85,7 +85,6 @@ public class Tube extends Browser {
   @Override void arrange(LinearLayout root, LinearLayout top, LinearLayout bottom) {
     searchRow = top;
     address.setHint(T("Tìm video hoặc dán link YouTube"));
-    bottom.getChildAt(0).setVisibility(View.GONE);
     folderBar.setMaxLines(1);
     folderBar.setText("📁 " + folderName() + "  ▾");
     ViewGroup.LayoutParams chip = folderBar.getLayoutParams();

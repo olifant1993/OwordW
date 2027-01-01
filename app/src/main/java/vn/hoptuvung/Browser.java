@@ -911,7 +911,7 @@ public class Browser extends Activity {
     EditText key = field(T("API key lấy tại aistudio.google.com"), prefs.getString("key", ""));
     key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
     EditText model = field(T("Tên model"), prefs.getString("model", "gemini-flash-lite-latest"));
-    AlertDialog d = dialog(T("Cài đặt") + " · OwordW 3.4", label(T("API key lấy tại aistudio.google.com")), key, label(T("Tên model")), model);
+    AlertDialog d = dialog(T("Cài đặt") + " · OwordW 3.5", label(T("API key lấy tại aistudio.google.com")), key, label(T("Tên model")), model);
     d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
       String name = text(model).isEmpty() ? "gemini-flash-lite-latest" : text(model);
       prefs.edit().putString("key", text(key)).putString("model", name).apply();

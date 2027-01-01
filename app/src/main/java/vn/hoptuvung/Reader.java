@@ -28,7 +28,6 @@ public class Reader extends Browser {
     title = tap("PDF / Word", 16, null);
     top.addView(title, new LinearLayout.LayoutParams(0, dp(48), 1));
     top.addView(button("⚙", () -> settings()), new LinearLayout.LayoutParams(dp(48), -2));
-    bottom.removeViewAt(0); // không cần chế độ đọc sạch
     recent = column();
     recent.setPadding(dp(14), dp(8), dp(14), dp(8));
     home = new ScrollView(this);
