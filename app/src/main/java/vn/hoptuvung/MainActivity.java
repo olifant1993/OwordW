@@ -150,9 +150,9 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void showTabs(boolean show) {
     runOnUiThread(() -> tabs.setVisibility(show ? android.view.View.VISIBLE : android.view.View.GONE));
   }
-  @JavascriptInterface public void openWeb(int tab, String lg, String folders, String voice) { runOnUiThread(() -> {
+  @JavascriptInterface public void openWeb(int tab, String lg, String langs) { runOnUiThread(() -> {
     startActivity(new Intent(this, tab == 2 ? Reader.class : Browser.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NO_ANIMATION)
-      .putExtra("lg", lg).putExtra("folders", folders).putExtra("voice", voice));
+      .putExtra("lg", lg).putExtra("langs", langs));
     overridePendingTransition(0, 0);
   }); }
   @JavascriptInterface public String takeInbox() {

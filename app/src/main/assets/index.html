@@ -81,7 +81,7 @@ const langBar=()=>{const cur=D.lg||'en', others=myLangs().filter(c=>c!==cur);
  return `<button class="addlang" data-a="langs">${T('＋ Thêm ngôn ngữ')}</button>${others.length?`<div class="langs">${others.map(c=>btn('lg',full(c),c)).join('')}</div>`:''}<div class="curlang">${btn('lg',full(cur),cur,'p')}</div>`};
 const inF=f=>{const ids=f?sub(f):D.folders.filter(inLg).map(o=>o.id);return D.words.filter(w=>ids.includes(w.f))};
 const depth=f=>{const o=D.folders.find(x=>x.id===f);return o&&o.p?1+depth(o.p):1};
-const row=f=>{const n=due(f.id).length;return `<div class="item" data-f="${f.id}"><div data-a="open" data-i="${f.id}"><b>📁 ${esc(show(f.name))}</b><small>${T('{0} từ',inF(f.id).length)}</small></div>${btn('rev',(n?`<span class="badge">${n}</span> `:'')+T('Ôn'),f.id,'p')}${btn('open',T('Mở'),f.id)}</div>`};
+const row=f=>{const n=due(f.id).length;return `<div class="item" data-f="${f.id}"><div data-a="open" data-i="${f.id}"><b>📁 ${esc(show(f.name))}</b><small>${T('{0} từ',inF(f.id).length)}</small></div>${btn('rev',(n?`<span class="badge">${n}</span> `:'')+T('Ôn'),f.id,'p')}</div>`};
 const grow=()=>document.querySelectorAll('textarea:not(#bk)').forEach(t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px'});
 const curLg=()=>D.lg||'en';
 const ago=()=>{const l=D['lastUp_'+curLg()];return !Android.driveReady(curLg())?T('Chưa chọn file: bấm Lưu lên Drive'):!l?T('Chưa lưu lần nào'):today()-l?T('Lưu gần nhất: {0} ngày trước',today()-l):T('Lưu gần nhất: hôm nay')};
@@ -276,7 +276,7 @@ function render(){
   <div class="row">${btn('newW',T('＋ Thêm từ mới'),'','p')}${depth(S.f)<3?btn('newF',T('📁 Thư mục con')):''}</div>
   ${D.folders.some(f=>f.p===S.f)?sortBtn():''}${sorted(D.folders.filter(f=>f.p===S.f)).map(row).join('')}
   ${D.words.filter(w=>w.f===S.f).map(w=>`<div class="item"><div><b>${esc(w.m)}</b> ${tag(w.t)}<small><i>${esc(w.mx)}</i></small><b>${esc(w.w)}</b> (${w.box?T('hộp {0}',w.box):T('mới')})<small><i>${esc(w.x)}</i></small></div>${btn('edit',T('Sửa'),w.id)}${btn('delW',S.del===w.id?T('Chắc chắn?'):T('Xóa'),w.id)}</div>`).join('')||`<p>${T('Chưa có từ nào trực tiếp trong thư mục này.')}</p>`}
-  <div class="row">${btn('delF',S.del==='f'?T('Bấm lần nữa để xóa cả thư mục'):T('Xóa thư mục'))}</div>`;
+  `;
  }else if(S.v==='study'){
   const w=S.q[0], rv=S.typing||D.vi;
   if(!w)h+=`<h1>${T('Xong lượt ôn')}</h1><p>${T('Nhớ ngay: {0}/{1} từ.',S.ok,S.n)}</p>${boxes(S.f)}${btn('back',T('Quay lại'),'','p')}`;
@@ -417,7 +417,8 @@ function importInbox(){
  if(!window.Android)return;
  const list=JSON.parse(Android.takeInbox());if(!list.length)return;
  let n=Date.now();
- list.forEach(({nf,id,name,p,lg,dir,w,m,x,mx,t})=>{
+ list.forEach(({sw,nf,id,name,p,lg,dir,w,m,x,mx,t})=>{
+  if(sw){if((D.lg||'en')!==lg){D.lg=lg;S={v:'home'}}return}
   if(nf){if(!D.folders.some(o=>o.id===id))D.folders.push({id,name,p,lg});return}
   let f=D.folders.find(o=>o.id===dir&&(o.lg||'en')===lg)||D.folders.find(o=>!o.p&&(o.lg||'en')===lg&&o.name==='Đọc web');
   if(!f){f={id:++n,name:'Đọc web',p:0,lg};D.folders.push(f)}
@@ -425,8 +426,16 @@ function importInbox(){
  });
  save();if(S.v==='home'&&!S.modal)render();
 }
+const FLAG={en:'🇬🇧',nl:'🇳🇱',fr:'🇫🇷',de:'🇩🇪',es:'🇪🇸',it:'🇮🇹',pt:'🇵🇹',ru:'🇷🇺',zh:'🇨🇳',ja:'🇯🇵',ko:'🇰🇷',th:'🇹🇭',vi:'🇻🇳'};
 function openTab(tab){
- const out=[],lg=curLg(),walk=p=>D.folders.filter(f=>(f.p||0)===p&&(f.lg||'en')===lg).forEach(f=>{out.push({id:f.id,name:f.name,p});walk(f.id)});walk(0);Android.openWeb(tab,lg,JSON.stringify(out),JSON.stringify({lang:accent(),voice:D[VK('voice')]||'',rate:D.rate||1,pitch:+D.pitch||1,ui:ui()}));
+ const cur=curLg(), keep=D.lg;
+ const list=[...new Set([cur,...myLangs()])].map(c=>{
+  D.lg=c; // accent() và VK() tính theo ngôn ngữ đang xét
+  const folders=[],walk=p=>D.folders.filter(f=>(f.p||0)===p&&(f.lg||'en')===c).forEach(f=>{folders.push({id:f.id,name:f.name,p});walk(f.id)});walk(0);
+  return {c,n:FLAG[c]+' '+full(c),folders,voice:{lang:accent(),voice:D[VK('voice')]||'',rate:D.rate||1,pitch:+D.pitch||1,ui:ui()}};
+ });
+ D.lg=keep;
+ Android.openWeb(tab,cur,JSON.stringify(list));
 }
 const drawView=render;
 render=function(){

@@ -1,6 +1,7 @@
 package vn.hoptuvung;
 import android.app.Activity;
 import android.content.res.Configuration;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -11,20 +12,29 @@ final class Tabs {
     float density = a.getResources().getDisplayMetrics().density;
     LinearLayout bar = new LinearLayout(a);
     bar.setBackgroundColor(night ? 0xff182e35 : 0xffffffff);
+    int gap = Math.round(5 * density);
+    bar.setPadding(gap, gap, gap, gap);
+    // Tab đang chọn dùng đúng màu xanh của nút "Ôn", tab còn lại xanh nhạt
+    int selected = night ? 0xff5cc3cc : 0xff0f6e78, other = night ? 0xff274a54 : 0xffcde5e8;
+    int selectedText = night ? 0xff08222a : 0xffffffff, otherText = night ? 0xffe4f0f2 : 0xff0b525a;
     String[] labels = {"📚\nWord", "🌐\nWeb", "📄\nPDF/Word"};
     for (int i = 0; i < 3; i++) {
       final int index = i;
       boolean on = i == current;
       TextView tab = new TextView(a);
       tab.setText(labels[i]);
-      tab.setTextSize(13);
+      tab.setTextSize(15);
       tab.setGravity(Gravity.CENTER);
-      tab.setTextColor(on ? (night ? 0xff5cc3cc : 0xff0f6e78) : (night ? 0xff9bb5bd : 0xff56707a));
-      if (on) {
-        tab.setTypeface(null, android.graphics.Typeface.BOLD);
-        tab.setBackgroundColor(night ? 0xff21424b : 0xffe0f0f2);
-      } else tab.setOnClickListener(v -> go.accept(index));
-      bar.addView(tab, new LinearLayout.LayoutParams(0, Math.round(58 * density), 1));
+      tab.setTypeface(null, android.graphics.Typeface.BOLD);
+      tab.setTextColor(on ? selectedText : otherText);
+      GradientDrawable shape = new GradientDrawable();
+      shape.setColor(on ? selected : other);
+      shape.setCornerRadius(16 * density);
+      tab.setBackground(shape);
+      if (!on) tab.setOnClickListener(v -> go.accept(index));
+      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Math.round(66 * density), 1);
+      p.setMargins(gap, 0, gap, 0);
+      bar.addView(tab, p);
     }
     return bar;
   }

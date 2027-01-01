@@ -1739,16 +1739,6 @@ window.I18N={
 "Abrir un archivo del dispositivo",
 "Bestand van apparaat openen"
 ],
-"Chưa mở file nào. Hỗ trợ PDF, Word (.docx) và file chữ (.txt).": [
-"No files yet. PDF, Word (.docx) and text (.txt) are supported.",
-"尚未打开文件。支持 PDF、Word (.docx) 和文本 (.txt)。",
-"ファイルはまだありません。PDF、Word (.docx)、テキスト (.txt) に対応。",
-"아직 파일이 없습니다. PDF, Word(.docx), 텍스트(.txt) 지원.",
-"Aucun fichier. PDF, Word (.docx) et texte (.txt) pris en charge.",
-"Noch keine Datei. PDF, Word (.docx) und Text (.txt) möglich.",
-"Aún no hay archivos. Admite PDF, Word (.docx) y texto (.txt).",
-"Nog geen bestand. PDF, Word (.docx) en tekst (.txt) worden ondersteund."
-],
 "File đã mở gần đây (giữ để bỏ khỏi danh sách)": [
 "Recent files (hold to remove)",
 "最近打开（长按移除）",
@@ -1789,14 +1779,34 @@ window.I18N={
 "No se puede abrir el archivo",
 "Kan dit bestand niet openen"
 ],
-"Chỉ hỗ trợ PDF, Word (.docx) và file chữ (.txt)": [
-"Only PDF, Word (.docx) and text (.txt) are supported",
-"仅支持 PDF、Word (.docx) 和文本 (.txt)",
-"PDF、Word (.docx)、テキストのみ対応",
-"PDF, Word(.docx), 텍스트만 지원",
-"Seuls PDF, Word (.docx) et texte sont pris en charge",
-"Nur PDF, Word (.docx) und Text",
-"Solo PDF, Word (.docx) y texto",
-"Alleen PDF, Word (.docx) en tekst"
+"Chưa mở file nào. Hỗ trợ PDF, EPUB, Word và nhiều định dạng khác.": [
+"No files yet. PDF, EPUB, Word and more are supported.",
+"尚未打开文件。支持 PDF、EPUB、Word 等格式。",
+"ファイルはまだありません。PDF、EPUB、Word などに対応。",
+"아직 파일이 없습니다. PDF, EPUB, Word 등을 지원합니다.",
+"Aucun fichier. PDF, EPUB, Word et d'autres formats.",
+"Noch keine Datei. PDF, EPUB, Word und mehr.",
+"Aún no hay archivos. Admite PDF, EPUB, Word y más.",
+"Nog geen bestand. PDF, EPUB, Word en meer worden ondersteund."
+],
+"Định dạng này chưa được hỗ trợ": [
+"This format is not supported yet",
+"暂不支持此格式",
+"この形式は未対応です",
+"아직 지원하지 않는 형식입니다",
+"Format non pris en charge",
+"Format noch nicht unterstützt",
+"Formato aún no compatible",
+"Dit formaat wordt nog niet ondersteund"
+],
+"Đang học": [
+"Learning",
+"正在学习",
+"学習中",
+"학습 중",
+"J'apprends",
+"Ich lerne",
+"Estudiando",
+"Ik leer"
 ]
 };

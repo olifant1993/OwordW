@@ -10,7 +10,7 @@ import android.widget.*;
 import java.io.*;
 import org.json.*;
 
-/** Tab đọc PDF / Word / file chữ, dùng chung công cụ đọc và dịch của tab Web. */
+/** Tab đọc sách và tài liệu, dùng chung công cụ đọc và dịch của tab Web. */
 public class Reader extends Browser {
   private static final String BASE = "https://appassets.androidplatform.net/";
   private static final int PICK = 7;
@@ -44,7 +44,32 @@ public class Reader extends Browser {
     try { return new JSONArray(prefs.getString("docs", "[]")); } catch (JSONException e) { return new JSONArray(); }
   }
 
+  private static String extension(String name) {
+    return name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
+  }
+
+  private static String icon(String ext) {
+    if (ext.equals("pdf")) return "📕 ";
+    if (ext.equals("docx") || ext.equals("odt")) return "📘 ";
+    return ext.equals("epub") || ext.startsWith("fb") || ext.startsWith("mobi") || ext.startsWith("azw") || ext.equals("prc") ? "📗 " : "📄 ";
+  }
+
+  // Nhớ vị trí đang đọc của từng file
+  private void keepPlace() {
+    if (file != null && web.getVisibility() == View.VISIBLE && web.getScrollY() > 0)
+      prefs.edit().putLong("pos_" + file, web.getScrollY()).apply();
+  }
+
+  @Override void pageDone() {
+    final Uri opened = file;
+    final int y = (int) prefs.getLong("pos_" + opened, 0);
+    if (y > 0) web.postDelayed(() -> { if (opened == file && web.getScrollY() == 0) web.scrollTo(0, y); }, 800);
+  }
+
+  @Override protected void onPause() { keepPlace(); super.onPause(); }
+
   private void showList() {
+    keepPlace();
     tts.stop();
     web.setVisibility(View.GONE);
     home.setVisibility(View.VISIBLE);
@@ -56,12 +81,12 @@ public class Reader extends Browser {
     open.setBackground(shape(0xff0f6e78, 0xff0f6e78, 24));
     recent.addView(open, new LinearLayout.LayoutParams(-1, dp(52)));
     JSONArray list = history();
-    recent.addView(label(list.length() == 0 ? T("Chưa mở file nào. Hỗ trợ PDF, Word (.docx) và file chữ (.txt).")
+    recent.addView(label(list.length() == 0 ? T("Chưa mở file nào. Hỗ trợ PDF, EPUB, Word và nhiều định dạng khác.")
       : T("File đã mở gần đây (giữ để bỏ khỏi danh sách)")));
     for (int i = 0; i < list.length(); i++) {
       final JSONObject o = list.optJSONObject(i);
       String name = o.optString("n");
-      TextView row = tap((name.toLowerCase().endsWith(".pdf") ? "📕 " : name.toLowerCase().endsWith(".docx") ? "📘 " : "📄 ") + name,
+      TextView row = tap(icon(extension(name)) + name,
         16, () -> show(Uri.parse(o.optString("u")), o.optString("n")));
       row.setBackground(shape(0xffffffff, 0xffc3d2d7, 12));
       row.setTextColor(0xff14323a);
@@ -90,9 +115,7 @@ public class Reader extends Browser {
   }
 
   private void pick() {
-    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-      .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"});
+    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
     startActivityForResult(i, PICK);
   }
 
@@ -117,11 +140,13 @@ public class Reader extends Browser {
     try (InputStream in = getContentResolver().openInputStream(u)) {
       if (in == null) throw new IOException();
     } catch (Exception e) { toast(T("Không mở được file này")); remember(u.toString(), null); showList(); return; }
-    String lower = name.toLowerCase(), type = String.valueOf(getContentResolver().getType(u));
-    if (lower.endsWith(".pdf") || type.equals("application/pdf")) kind = "pdf";
-    else if (lower.endsWith(".docx") || type.endsWith("wordprocessingml.document")) kind = "docx";
-    else if (lower.endsWith(".txt") || type.startsWith("text/")) kind = "txt";
-    else { toast(T("Chỉ hỗ trợ PDF, Word (.docx) và file chữ (.txt)")); return; }
+    String type = String.valueOf(getContentResolver().getType(u)), ext = extension(name);
+    if (ext.equals("pdf") || type.equals("application/pdf")) kind = "pdf";
+    else if (Books.TYPES.contains(ext)) kind = ext;
+    else if (type.equals("application/epub+zip")) kind = "epub";
+    else if (type.startsWith("text/")) kind = "txt";
+    else { toast(T("Định dạng này chưa được hỗ trợ")); return; }
+    keepPlace();
     file = u;
     remember(u.toString(), name);
     title.setText(name);
@@ -141,8 +166,10 @@ public class Reader extends Browser {
       if (path.equals("page")) {
         String html;
         try (InputStream in = getContentResolver().openInputStream(file)) {
-          html = kind.equals("docx") ? Docx.docx(in) : Docx.text(in);
-        } catch (Exception e) { html = Docx.page("<p>" + T("Không mở được file này") + "</p>"); }
+          html = Books.render(kind, in);
+        } catch (Exception | OutOfMemoryError | StackOverflowError e) {
+          html = Docx.page("<p>" + T("Không mở được file này") + " (" + String.valueOf(e.getMessage()).replace("<", "") + ")</p>");
+        }
         return new WebResourceResponse("text/html", "UTF-8", new ByteArrayInputStream(html.getBytes("UTF-8")));
       }
       String mime = path.endsWith(".mjs") || path.endsWith(".js") ? "text/javascript" : path.endsWith(".html") ? "text/html"

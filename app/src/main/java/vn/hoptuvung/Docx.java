@@ -18,10 +18,10 @@ final class Docx {
 
   static String page(String body) {
     return "<!DOCTYPE html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\">"
-      + "<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'\">"
+      + "<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\">"
       + "<style>body{font:18px/1.7 serif;margin:16px;background:#fbf7ee;color:#222;overflow-wrap:anywhere}"
       + "table{border-collapse:collapse;max-width:100%}td{border:1px solid #bbb;padding:2px 6px;vertical-align:top}"
-      + "p{margin:0 0 .6em;white-space:pre-wrap}h2{line-height:1.3}</style>" + body;
+      + "p{margin:0 0 .6em;white-space:pre-wrap}h1,h2,h3,.t{line-height:1.3}.t{font-size:1.3em;font-weight:bold;margin:.8em 0}img{max-width:100%;height:auto}</style>" + body;
   }
 
   static String text(InputStream in) throws IOException {

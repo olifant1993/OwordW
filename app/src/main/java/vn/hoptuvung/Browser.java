@@ -19,7 +19,8 @@ public class Browser extends Activity {
   String lg;
   boolean busy, reading, dropHistory;
   String shownUi;
-  Button folderBar;
+  Button folderBar, langBar;
+  JSONArray langs = new JSONArray();
   JSONArray folders = new JSONArray();
   static final String[] TYPES = {"noun", "verb", "adj", "adv", "phrasal verb", "preposition", "pronoun", "conjunction",
     "interjection", "numeral", "article", "noun phrase", "prep phrase", "adj phrase", "adv phrase", "idiom", "sentence"};
@@ -71,6 +72,7 @@ public class Browser extends Activity {
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
     prefs = getSharedPreferences("reader", 0);
+    prepare(getIntent(), lg = CODES[index(getIntent().getStringExtra("lg"))]);
     ui = uiOf(getIntent());
     shownUi = ui;
     loadWords();
@@ -107,6 +109,7 @@ public class Browser extends Activity {
       }
       @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { reading = false; }
       @Override public void onPageFinished(WebView v, String url) {
+        pageDone();
         if (dropHistory) { dropHistory = false; v.clearHistory(); }
         v.evaluateJavascript("(function(){var s=document.createElement('style');"
           + "s.textContent='ins.adsbygoogle,[id^=google_ads],[id^=div-gpt-ad],.advertisement,.ads,.adsbox{display:none!important}';"
@@ -148,6 +151,13 @@ public class Browser extends Activity {
     folderBar.setBackground(shape(0xffe3eefc, 0xff2f6fd0, 22));
     folderBar.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
     showFolder();
+    langBar = button("", () -> pickLang());
+    langBar.setTextSize(15);
+    langBar.setTextColor(0xffffffff);
+    langBar.setTypeface(null, android.graphics.Typeface.BOLD);
+    langBar.setBackgroundColor(0xff0f6e78);
+    showLang();
+    root.addView(langBar, new LinearLayout.LayoutParams(-1, dp(40)));
     root.addView(top);
     LinearLayout.LayoutParams chip = new LinearLayout.LayoutParams(-1, dp(56));
     chip.setMargins(dp(10), dp(2), dp(10), dp(6));
@@ -165,14 +175,76 @@ public class Browser extends Activity {
   void start() { web.loadUrl(prefs.getString("last_" + lg, "https://www.google.com")); }
   void languageChanged() { dropHistory = true; start(); }
   WebResourceResponse local(android.net.Uri url) { return null; }
+  void pageDone() {}
 
   void goTab(int n) {
     if (n == 0) { openWords(); return; }
     tts.stop();
     startActivity(new android.content.Intent(this, n == 1 ? Browser.class : Reader.class)
       .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)
-      .putExtra("lg", lg).putExtra("folders", folders.toString()).putExtra("voice", getIntent().getStringExtra("voice")));
+      .putExtra("lg", lg).putExtra("langs", syncLangs()));
     overridePendingTransition(0, 0);
+  }
+
+  // Lấy thư mục và giọng đọc của ngôn ngữ được chọn trong danh sách Oword gửi sang
+  void prepare(android.content.Intent i, String code) {
+    try { langs = new JSONArray(String.valueOf(i.getStringExtra("langs"))); } catch (JSONException e) { return; }
+    JSONObject entry = language(code);
+    if (entry == null) return;
+    i.putExtra("folders", entry.optString("folders")).putExtra("voice", entry.optString("voice"));
+    try { folders = new JSONArray(entry.optString("folders")); } catch (JSONException e) { folders = new JSONArray(); }
+  }
+
+  JSONObject language(String code) {
+    for (int i = 0; i < langs.length(); i++)
+      if (langs.optJSONObject(i).optString("c").equals(code)) return langs.optJSONObject(i);
+    return null;
+  }
+
+  // Giữ lại thư mục vừa tạo trước khi đổi ngôn ngữ hoặc đổi tab
+  String syncLangs() {
+    JSONObject entry = language(lg);
+    try { if (entry != null) entry.put("folders", folders); } catch (JSONException e) {}
+    getIntent().putExtra("langs", langs.toString());
+    return langs.toString();
+  }
+
+  void showLang() {
+    JSONObject entry = language(lg);
+    langBar.setText(T("Đang học") + ": " + (entry == null ? lg : entry.optString("n")) + "  ▾");
+  }
+
+  void pickLang() {
+    final String[] names = new String[langs.length()];
+    int current = 0;
+    for (int i = 0; i < names.length; i++) {
+      names[i] = langs.optJSONObject(i).optString("n");
+      if (langs.optJSONObject(i).optString("c").equals(lg)) current = i;
+    }
+    new AlertDialog.Builder(this).setTitle(T("Ngôn ngữ đang học"))
+      .setSingleChoiceItems(names, current, (d, i) -> {
+        d.dismiss();
+        useLang(langs.optJSONObject(i).optString("c"));
+      }).setNegativeButton(T("Đóng"), null).show();
+  }
+
+  // Đổi ngay tại chỗ, giữ nguyên trang đang đọc
+  void useLang(String code) {
+    if (code.equals(lg)) return;
+    syncLangs();
+    tts.stop();
+    lg = code;
+    getIntent().putExtra("lg", lg);
+    prepare(getIntent(), lg);
+    try {
+      // Báo cho tab Word đổi theo
+      JSONArray inbox = new JSONArray(prefs.getString("inbox", "[]"));
+      inbox.put(new JSONObject().put("sw", true).put("lg", lg));
+      prefs.edit().putString("inbox", inbox.toString()).apply();
+    } catch (JSONException e) {}
+    if (tabIndex() == 1 && web.getUrl() != null) prefs.edit().putString("last_" + lg, web.getUrl()).apply();
+    showLang();
+    showFolder();
   }
 
   void openWords() {
@@ -186,6 +258,7 @@ public class Browser extends Activity {
   @Override protected void onNewIntent(android.content.Intent i) {
     super.onNewIntent(i);
     setIntent(i);
+    prepare(i, CODES[index(i.getStringExtra("lg"))]);
     // Đổi ngôn ngữ giao diện thì dựng lại màn hình
     if (!uiOf(i).equals(shownUi)) { web.post(() -> recreate()); return; }
     String next = CODES[index(i.getStringExtra("lg"))];
@@ -196,6 +269,7 @@ public class Browser extends Activity {
       languageChanged();
     }
     showFolder();
+    showLang();
   }
 
   void go() {
@@ -786,7 +860,7 @@ public class Browser extends Activity {
     EditText key = field(T("API key lấy tại aistudio.google.com"), prefs.getString("key", ""));
     key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
     EditText model = field(T("Tên model"), prefs.getString("model", "gemini-flash-lite-latest"));
-    AlertDialog d = dialog(T("Cài đặt") + " · OwordW 2.3", label(T("API key lấy tại aistudio.google.com")), key, label(T("Tên model")), model);
+    AlertDialog d = dialog(T("Cài đặt") + " · OwordW 2.7", label(T("API key lấy tại aistudio.google.com")), key, label(T("Tên model")), model);
     d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
       String name = text(model).isEmpty() ? "gemini-flash-lite-latest" : text(model);
       prefs.edit().putString("key", text(key)).putString("model", name).apply();
