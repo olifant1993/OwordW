@@ -1,7 +1,5 @@
 package vn.hoptuvung;
 import android.app.*;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.*;
@@ -13,9 +11,7 @@ import java.net.*;
 import org.json.*;
 
 public class Browser extends Activity {
-  private WebView web, chat;
-  private LinearLayout split, panel;
-  private float ratio;
+  private WebView web;
   private EditText address;
   private SharedPreferences prefs;
   private String lg;
@@ -78,47 +74,11 @@ public class Browser extends Activity {
         prefs.edit().putString("last", url).apply();
       }
     });
-    bottom.addView(button("📖 Đọc", () -> readMode()), new LinearLayout.LayoutParams(0, -2, 1));
+    bottom.addView(button("📖 Đọc sạch", () -> readMode()), new LinearLayout.LayoutParams(0, -2, 1));
     bottom.addView(button("🌐 Dịch", () -> selected(false)), new LinearLayout.LayoutParams(0, -2, 1));
-    bottom.addView(button("＋ Từ", () -> selected(true)), new LinearLayout.LayoutParams(0, -2, 1));
-    bottom.addView(button("🤖 AI", () -> showChat(panel.getVisibility() != View.VISIBLE)), new LinearLayout.LayoutParams(0, -2, 1));
-    split = column();
-    panel = column();
-    LinearLayout handle = new LinearLayout(this);
-    TextView grip = new TextView(this);
-    grip.setText("☰ kéo");
-    grip.setGravity(Gravity.CENTER);
-    handle.setBackgroundColor(0xffdde8f8);
-    handle.addView(button("Gemini", () -> openChat("https://gemini.google.com")), new LinearLayout.LayoutParams(-2, dp(44)));
-    handle.addView(grip, new LinearLayout.LayoutParams(0, dp(44), 1));
-    handle.addView(button("ChatGPT", () -> openChat("https://chatgpt.com")), new LinearLayout.LayoutParams(-2, dp(44)));
-    grip.setOnTouchListener((v, e) -> {
-      if (e.getAction() == MotionEvent.ACTION_MOVE) {
-        int[] at = new int[2];
-        split.getLocationOnScreen(at);
-        setRatio((e.getRawY() - at[1]) / split.getHeight());
-      }
-      if (e.getAction() == MotionEvent.ACTION_UP) prefs.edit().putFloat("ratio", ratio).apply();
-      return true;
-    });
-    chat = new WebView(this);
-    chat.getSettings().setJavaScriptEnabled(true);
-    chat.getSettings().setDomStorageEnabled(true);
-    chat.getSettings().setAllowFileAccess(false);
-    chat.getSettings().setAllowContentAccess(false);
-    CookieManager.getInstance().setAcceptCookie(true);
-    CookieManager.getInstance().setAcceptThirdPartyCookies(chat, true);
-    chat.setWebViewClient(new WebViewClient() {
-      @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !"https".equals(r.getUrl().getScheme()); }
-    });
-    panel.addView(handle);
-    panel.addView(chat, new LinearLayout.LayoutParams(-1, 0, 1));
-    split.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
-    split.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1));
-    panel.setVisibility(View.GONE);
-    setRatio(prefs.getFloat("ratio", 0.55f));
+    bottom.addView(button("＋ Thêm từ", () -> selected(true)), new LinearLayout.LayoutParams(0, -2, 1));
     root.addView(top);
-    root.addView(split, new LinearLayout.LayoutParams(-1, 0, 1));
+    root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
     root.addView(bottom);
     setContentView(root);
     web.loadUrl(prefs.getString("last", "https://www.google.com"));
@@ -134,48 +94,6 @@ public class Browser extends Activity {
     ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(), 0);
     web.loadUrl(s);
   }
-
-  private void setRatio(float r) {
-    ratio = Math.max(0.2f, Math.min(0.8f, r));
-    ((LinearLayout.LayoutParams) web.getLayoutParams()).weight = ratio;
-    ((LinearLayout.LayoutParams) panel.getLayoutParams()).weight = 1 - ratio;
-    split.requestLayout();
-  }
-
-  private void showChat(boolean show) {
-    panel.setVisibility(show ? View.VISIBLE : View.GONE);
-    if (show && chat.getUrl() == null) chat.loadUrl(prefs.getString("ai", "https://gemini.google.com"));
-  }
-
-  private void openChat(String url) {
-    prefs.edit().putString("ai", url).apply();
-    chat.loadUrl(url);
-  }
-
-  private void sendToChat(String text) {
-    String prompt = "Dịch và giải thích chi tiết từ/đoạn sau sang tiếng Việt: " + text;
-    ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("prompt", prompt));
-    showChat(true);
-    fill(JSONObject.quote(prompt), 0);
-  }
-
-  // Chỉ thử lại khi chưa thấy ô nhập, nên không bao giờ gửi hai lần
-  private void fill(String quoted, int tries) {
-    String js = "(function(p){var e=document.querySelector('#prompt-textarea,.ql-editor[contenteditable=true]')"
-      + "||document.querySelector('textarea,[contenteditable=true]');if(!e)return false;e.focus();"
-      + "if(e.tagName=='TEXTAREA'){Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,p);"
-      + "e.dispatchEvent(new Event('input',{bubbles:true}))}"
-      + "else{document.execCommand('selectAll');document.execCommand('insertText',false,p)}"
-      + "setTimeout(function(){var b=document.querySelector('button[data-testid=send-button],button.send-button,button[aria-label*=\"Send\"],button[aria-label*=\"Gửi\"]');"
-      + "if(b&&!b.disabled)b.click()},700);return true})(" + quoted + ")";
-    chat.evaluateJavascript(js, r -> {
-      if ("true".equals(r) || isFinishing() || isDestroyed()) return;
-      if (tries < 6) chat.postDelayed(() -> fill(quoted, tries + 1), 1000);
-      else toast("Đã chép câu hỏi. Hãy giữ vào ô chat rồi chọn Dán");
-    });
-  }
-
-  @Override protected void onPause() { CookieManager.getInstance().flush(); super.onPause(); }
 
   private void readMode() {
     if (reading) { web.reload(); return; }
@@ -205,9 +123,10 @@ public class Browser extends Activity {
         if (r == null || r.equals("null")) { toast("Hãy bôi đen từ hoặc đoạn văn trước"); return; }
         JSONObject o = new JSONObject(r);
         String text = o.getString("t"), context = o.getString("c");
-        if (!add) sendToChat(text);
-        else if (prefs.getString("key", "").isEmpty()) form(word(text, "", context, "", ""));
-        else ask(text, context, true);
+        if (prefs.getString("key", "").isEmpty()) {
+          if (add) form(word(text, "", context, "", ""));
+          else { toast("Hãy dán API key Gemini trước"); settings(); }
+        } else ask(text, context, add);
       } catch (JSONException e) { toast("Không đọc được đoạn bôi đen"); }
     });
   }
@@ -328,5 +247,5 @@ public class Browser extends Activity {
   private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
   private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
   @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else finish(); }
-  @Override protected void onDestroy() { chat.destroy(); web.destroy(); super.onDestroy(); }
+  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 }
