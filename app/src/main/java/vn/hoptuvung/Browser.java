@@ -20,6 +20,9 @@ public class Browser extends Activity {
   private JSONArray folders = new JSONArray();
   private static final String[] TYPES = {"noun", "verb", "adj", "adv", "phrasal verb", "preposition", "pronoun", "conjunction",
     "interjection", "numeral", "article", "noun phrase", "prep phrase", "adj phrase", "adv phrase", "idiom", "sentence"};
+  private static final String[] DUTCH = {"zelfstandig naamwoord", "werkwoord", "bijvoeglijk naamwoord", "bijwoord", "scheidbaar werkwoord",
+    "voorzetsel", "voornaamwoord", "voegwoord", "tussenwerpsel", "telwoord", "lidwoord", "naamwoordgroep", "voorzetselgroep",
+    "bijvoeglijke groep", "bijwoordgroep", "uitdrukking", "zin"};
   private static final String[] ADS = {"doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
     "adservice.google.com", "adnxs.com", "taboola.com", "outbrain.com", "criteo.com", "criteo.net", "amazon-adsystem.com",
     "pubmatic.com", "rubiconproject.com", "openx.net", "scorecardresearch.com", "popads.net", "popcash.net",
@@ -88,10 +91,15 @@ public class Browser extends Activity {
     try { folders = new JSONArray(String.valueOf(getIntent().getStringExtra("folders"))); } catch (JSONException e) { folders = new JSONArray(); }
     folderBar = button("", () -> pickFolder());
     folderBar.setSingleLine(true);
+    folderBar.setTextColor(0xff1b4f9c);
+    folderBar.setTypeface(null, android.graphics.Typeface.BOLD);
+    folderBar.setBackground(shape(0xffe3eefc, 0xff2f6fd0, 22));
     folderBar.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
     showFolder();
     root.addView(top);
-    root.addView(folderBar, new LinearLayout.LayoutParams(-1, dp(44)));
+    LinearLayout.LayoutParams chip = new LinearLayout.LayoutParams(-1, dp(40));
+    chip.setMargins(dp(10), dp(2), dp(10), dp(6));
+    root.addView(folderBar, chip);
     root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
     root.addView(bottom);
     setContentView(root);
@@ -145,39 +153,163 @@ public class Browser extends Activity {
     });
   }
 
-  // 0 nghĩa là thư mục mặc định "Đọc web"
-  private long folderId() {
-    long id = prefs.getLong("dir_" + lg, 0);
+  private JSONObject find(long id) {
     for (int i = 0; i < folders.length(); i++)
-      if (folders.optJSONObject(i).optLong("id") == id) return id;
+      if (folders.optJSONObject(i).optLong("id") == id) return folders.optJSONObject(i);
+    return null;
+  }
+
+  private long child(long parent, String name) {
+    for (int i = 0; i < folders.length(); i++) {
+      JSONObject f = folders.optJSONObject(i);
+      if (f.optLong("p") == parent && f.optString("name").equalsIgnoreCase(name)) return f.optLong("id");
+    }
     return 0;
   }
 
-  private String folderName() {
-    long id = folderId();
-    for (int i = 0; i < folders.length(); i++)
-      if (folders.optJSONObject(i).optLong("id") == id) return folders.optJSONObject(i).optString("name");
-    return "Đọc web";
+  // 0 nghĩa là thư mục mặc định "Đọc web" chưa được tạo
+  private long folderId() {
+    long id = prefs.getLong("dir_" + lg, 0);
+    return find(id) != null ? id : child(0, "Đọc web");
   }
 
-  private void showFolder() { folderBar.setText("📁 Lưu vào: " + folderName() + "  ▾"); }
+  private String folderName() {
+    JSONObject f = find(folderId());
+    if (f == null) return "Đọc web";
+    String name = f.optString("name");
+    for (int i = 0; i < 2 && (f = find(f.optLong("p"))) != null; i++) name = f.optString("name") + " / " + name;
+    return name;
+  }
+
+  private void showFolder() { folderBar.setText("📁 " + folderName() + "  ▾"); }
 
   private void pickFolder() {
-    final java.util.List<String> names = new java.util.ArrayList<>();
-    final java.util.List<Long> ids = new java.util.ArrayList<>();
-    names.add("Đọc web");
-    ids.add(0L);
+    Dialog sheet = new Dialog(this);
+    sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
+    LinearLayout box = column();
+    box.setPadding(dp(14), dp(8), dp(14), dp(10));
+    box.setBackground(shape(0xffffffff, 0xffc5d6ee, 18));
+    final long[] at = {0};
+    JSONObject now = find(folderId());
+    if (now != null) at[0] = now.optLong("p");
+    drawFolders(sheet, box, at);
+    sheet.setContentView(box);
+    // Nút Back: lùi một cấp thư mục, hết cấp thì đóng hộp
+    sheet.setOnKeyListener((d, code, e) -> {
+      if (code != KeyEvent.KEYCODE_BACK || at[0] == 0) return false;
+      if (e.getAction() == KeyEvent.ACTION_UP) { at[0] = find(at[0]).optLong("p"); drawFolders(sheet, box, at); }
+      return true;
+    });
+    sheet.show();
+    Window window = sheet.getWindow();
+    window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+    window.setGravity(Gravity.BOTTOM);
+    window.setDimAmount(0.15f);
+    window.setLayout(-1, getResources().getDisplayMetrics().heightPixels / 2);
+  }
+
+  private void drawFolders(Dialog sheet, LinearLayout box, long[] at) {
+    box.removeAllViews();
+    JSONObject here = find(at[0]);
+    LinearLayout head = new LinearLayout(this);
+    head.setGravity(Gravity.CENTER_VERTICAL);
+    if (here != null)
+      head.addView(tap("‹", 26, () -> { at[0] = here.optLong("p"); drawFolders(sheet, box, at); }), new LinearLayout.LayoutParams(dp(44), dp(44)));
+    TextView title = tap(here == null ? "Lưu từ vào đâu?" : here.optString("name"), 17, null);
+    title.setTypeface(null, android.graphics.Typeface.BOLD);
+    head.addView(title, new LinearLayout.LayoutParams(0, dp(44), 1));
+    head.addView(tap("✕", 18, () -> sheet.dismiss()), new LinearLayout.LayoutParams(dp(44), dp(44)));
+    box.addView(head);
+
+    LinearLayout list = column();
+    if (at[0] == 0 && child(0, "Đọc web") == 0) addRow(list, sheet, box, at, 0, "Đọc web");
     for (int i = 0; i < folders.length(); i++) {
       JSONObject f = folders.optJSONObject(i);
-      if (f.optString("name").equals("Đọc web")) ids.set(0, f.optLong("id"));
-      else { names.add(f.optString("name")); ids.add(f.optLong("id")); }
+      if (f.optLong("p") == at[0]) addRow(list, sheet, box, at, f.optLong("id"), f.optString("name"));
     }
-    new AlertDialog.Builder(this).setTitle("Chọn thư mục lưu từ")
-      .setSingleChoiceItems(names.toArray(new String[0]), Math.max(0, ids.indexOf(folderId())), (d, i) -> {
-        prefs.edit().putLong("dir_" + lg, ids.get(i)).apply();
-        showFolder();
+    if (list.getChildCount() == 0) list.addView(tap("Chưa có thư mục con", 14, null));
+    ScrollView scroll = new ScrollView(this);
+    scroll.addView(list);
+    box.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+    LinearLayout foot = new LinearLayout(this);
+    int depth = 0;
+    for (JSONObject f = here; f != null && depth < 3; f = find(f.optLong("p"))) depth++;
+    if (depth < 3) {
+      TextView add = tap("＋ Thư mục mới", 15, () -> newFolder(sheet, box, at));
+      add.setGravity(Gravity.CENTER);
+      add.setBackground(shape(0xffffffff, 0xff2f6fd0, 22));
+      foot.addView(add, new LinearLayout.LayoutParams(0, dp(44), 1));
+    }
+    if (here != null) {
+      TextView use = tap("✓ Lưu vào đây", 15, () -> useFolder(sheet, at[0]));
+      use.setGravity(Gravity.CENTER);
+      use.setTextColor(0xffffffff);
+      use.setBackground(shape(0xff2f6fd0, 0xff2f6fd0, 22));
+      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(44), 1);
+      p.setMargins(dp(8), 0, 0, 0);
+      foot.addView(use, p);
+    }
+    box.addView(foot);
+  }
+
+  // Chạm vào tên là chọn luôn, chạm "›" để mở thư mục con
+  private void addRow(LinearLayout list, Dialog sheet, LinearLayout box, long[] at, long id, String name) {
+    boolean current = id == folderId();
+    LinearLayout row = new LinearLayout(this);
+    row.setBackground(shape(current ? 0xffe3eefc : 0xfff5f7fa, current ? 0xff2f6fd0 : 0xfff5f7fa, 12));
+    row.addView(tap((current ? "✅ " : "📁 ") + name, 16, () -> useFolder(sheet, id)), new LinearLayout.LayoutParams(0, dp(48), 1));
+    if (id != 0) row.addView(tap("›", 26, () -> { at[0] = id; drawFolders(sheet, box, at); }), new LinearLayout.LayoutParams(dp(56), dp(48)));
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+    p.setMargins(0, 0, 0, dp(6));
+    list.addView(row, p);
+  }
+
+  private void useFolder(Dialog sheet, long id) {
+    prefs.edit().putLong("dir_" + lg, id).apply();
+    showFolder();
+    sheet.dismiss();
+  }
+
+  private void newFolder(Dialog sheet, LinearLayout box, long[] at) {
+    EditText name = field("Tên thư mục", "");
+    name.setSingleLine(true);
+    AlertDialog d = dialog("Thư mục mới", name);
+    d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+      if (text(name).isEmpty()) { toast("Cần nhập tên thư mục"); return; }
+      if (child(at[0], text(name)) != 0) { toast("Thư mục này đã có"); return; }
+      try {
+        long id = System.currentTimeMillis();
+        folders.put(new JSONObject().put("id", id).put("name", text(name)).put("p", at[0]));
+        JSONArray inbox = new JSONArray(prefs.getString("inbox", "[]"));
+        inbox.put(new JSONObject().put("nf", true).put("id", id).put("name", text(name)).put("p", at[0]).put("lg", lg));
+        // Lưu luôn danh sách để thư mục còn đó khi mở lại màn hình
+        getIntent().putExtra("folders", folders.toString());
+        prefs.edit().putString("inbox", inbox.toString()).apply();
         d.dismiss();
-      }).setNegativeButton("Đóng", null).show();
+        drawFolders(sheet, box, at);
+      } catch (JSONException e) { toast("Không tạo được thư mục"); }
+    });
+  }
+
+  private TextView tap(String s, int size, Runnable run) {
+    TextView v = new TextView(this);
+    v.setText(s);
+    v.setTextSize(size);
+    v.setTextColor(0xff1f2a37);
+    v.setGravity(Gravity.CENTER_VERTICAL);
+    v.setPadding(dp(10), 0, dp(10), 0);
+    v.setSingleLine(true);
+    if (run != null) v.setOnClickListener(x -> run.run());
+    return v;
+  }
+
+  private android.graphics.drawable.GradientDrawable shape(int fill, int stroke, int radius) {
+    android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+    g.setColor(fill);
+    g.setStroke(dp(1), stroke);
+    g.setCornerRadius(dp(radius));
+    return g;
   }
 
   private boolean save(String w, String m, String x, String mx, String t) {
@@ -216,16 +348,36 @@ public class Browser extends Activity {
     EditText w = field("Từ", selection), m = field("Nghĩa tiếng Việt", ""),
       x = field("Ví dụ", ""), mx = field("Ví dụ tiếng Việt", "");
     final boolean[] on = new boolean[TYPES.length];
-    Button type = button("Chọn loại từ", () -> {});
-    type.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Loại từ")
-      .setMultiChoiceItems(TYPES, on, (d, i, c) -> on[i] = c)
-      .setPositiveButton("Xong", (d, i) -> type.setText(chosen(on).isEmpty() ? "Chọn loại từ" : chosen(on))).show());
-    AlertDialog d = dialog("Thêm từ mới", label("Từ"), w, label("Loại từ"), type, label("Nghĩa tiếng Việt"), m,
+    AlertDialog d = dialog("Thêm từ mới", label("Từ"), w, label("Loại từ"), typeButton(on), label("Nghĩa tiếng Việt"), m,
       label("Ví dụ"), x, label("Ví dụ tiếng Việt"), mx);
     d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
       if (text(w).isEmpty() || text(m).isEmpty()) { toast("Cần nhập từ và nghĩa"); return; }
       if (save(text(w), text(m), text(x), text(mx), chosen(on))) d.dismiss();
     });
+  }
+
+  private String[] typeNames() { return lg.equals("nl") ? DUTCH : TYPES; }
+
+  private String typeName(String key) {
+    for (int i = 0; i < TYPES.length; i++)
+      if (TYPES[i].equalsIgnoreCase(key.trim()) || DUTCH[i].equalsIgnoreCase(key.trim())) return typeNames()[i];
+    return "";
+  }
+
+  private Button typeButton(boolean[] on) {
+    Button b = button("", () -> {});
+    showTypes(b, on);
+    b.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Loại từ")
+      .setMultiChoiceItems(typeNames(), on, (d, i, c) -> on[i] = c)
+      .setPositiveButton("Xong", (d, i) -> showTypes(b, on)).show());
+    return b;
+  }
+
+  private void showTypes(Button b, boolean[] on) {
+    StringBuilder s = new StringBuilder();
+    for (int i = 0; i < on.length; i++)
+      if (on[i]) s.append(s.length() > 0 ? ", " : "").append(typeNames()[i]);
+    b.setText(s.length() > 0 ? s + "  ▾" : "Chọn loại từ  ▾");
   }
 
   private static String chosen(boolean[] on) {
@@ -252,7 +404,13 @@ public class Browser extends Activity {
           + "mx (Vietnamese translation of the given sentence), "
           + "x2 (a new, short, simple example sentence of at most 10 words in " + language + " using w with the same meaning, or empty if the selection is a passage), "
           + "mx2 (Vietnamese translation of x2), "
-          + "t (one of: noun, verb, adj, adv, phrasal verb, preposition, pronoun, conjunction, interjection, numeral, article, noun phrase, prep phrase, adj phrase, adv phrase, idiom, sentence).";
+          + "t (exactly one of: noun, verb, adj, adv, phrasal verb, preposition, pronoun, conjunction, interjection, numeral, article, noun phrase, prep phrase, adj phrase, adv phrase, idiom, sentence).\n"
+          + (lg.equals("nl")
+            ? "Before choosing t, check whether the verb is separable (scheidbaar werkwoord), such as inslaan, opbellen, aankomen. "
+              + "A separable verb MUST have t = \"phrasal verb\", never \"verb\". In the sentence its particle may be far from the verb (hij slaat ... in): "
+              + "then w is the full infinitive. Inseparable verbs such as begrijpen or ondernemen are \"verb\"."
+            : "A verb with a particle or preposition that changes its meaning (give up, look after) MUST have t = \"phrasal verb\", "
+              + "even when the two parts are separated in the sentence; w then contains both parts.");
         JSONObject body = new JSONObject()
           .put("contents", new JSONArray().put(new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", prompt)))))
           .put("generationConfig", new JSONObject().put("responseMimeType", "application/json"));
@@ -294,7 +452,7 @@ public class Browser extends Activity {
   private void result(JSONObject o, String sentence) {
     LinearLayout box = column();
     box.addView(line(o.optString("m"), 19, false));
-    if (!o.optString("t").isEmpty()) box.addView(label(o.optString("t")));
+    if (!typeName(o.optString("t")).isEmpty()) box.addView(label(typeName(o.optString("t"))));
     if (!sentence.isEmpty()) {
       box.addView(label("TRONG BÀI"));
       box.addView(line(sentence, 16, false));
@@ -304,39 +462,66 @@ public class Browser extends Activity {
       .setPositiveButton("Lưu từ vựng", (d, i) -> saveForm(o, sentence)).setNegativeButton("Đóng", null).show();
   }
 
+  // Mọi ô đều sửa được trước khi lưu, kể cả cả hai ví dụ đề xuất
   private void saveForm(JSONObject o, String sentence) {
-    EditText w = field("Từ", o.optString("w")), m = field("Nghĩa tiếng Việt", o.optString("m")), t = field("Loại từ", o.optString("t"));
-    java.util.List<String[]> examples = new java.util.ArrayList<>();
-    java.util.List<String> titles = new java.util.ArrayList<>();
-    if (!sentence.isEmpty()) { examples.add(new String[]{sentence, o.optString("mx")}); titles.add("Câu trong bài viết"); }
-    if (!o.optString("x2").isEmpty()) { examples.add(new String[]{o.optString("x2"), o.optString("mx2")}); titles.add("Ví dụ ngắn do AI viết"); }
-    titles.add("Không lưu ví dụ");
-    examples.add(new String[]{"", ""});
+    EditText w = field("Từ", o.optString("w")), m = field("Nghĩa tiếng Việt", o.optString("m"));
+    final boolean[] on = new boolean[TYPES.length];
+    for (int i = 0; i < TYPES.length; i++) on[i] = TYPES[i].equalsIgnoreCase(o.optString("t").trim());
 
-    RadioGroup group = new RadioGroup(this);
-    for (int i = 0; i < examples.size(); i++) {
-      android.text.SpannableStringBuilder s = new android.text.SpannableStringBuilder(titles.get(i));
-      s.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, s.length(), 33);
-      if (!examples.get(i)[0].isEmpty()) {
-        s.append("\n").append(examples.get(i)[0]).append("\n");
-        int from = s.length();
-        s.append(examples.get(i)[1]);
-        s.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.ITALIC), from, s.length(), 33);
-      }
-      RadioButton r = new RadioButton(this);
-      r.setId(i + 1);
-      r.setText(s);
-      r.setTextSize(15);
-      r.setPadding(dp(8), dp(10), 0, dp(10));
-      group.addView(r);
-    }
-    group.check(1);
-    AlertDialog d = dialog("Lưu từ vựng", label("Từ"), w, label("Loại từ"), t, label("Nghĩa tiếng Việt"), m, label("CHỌN VÍ DỤ"), group);
+    final java.util.List<RadioButton> radios = new java.util.ArrayList<>();
+    final java.util.List<LinearLayout> cards = new java.util.ArrayList<>();
+    final java.util.List<EditText[]> examples = new java.util.ArrayList<>();
+    final int[] pick = {0};
+    if (!sentence.isEmpty()) addExample("Câu trong bài viết", sentence, o.optString("mx"), radios, cards, examples, pick);
+    if (!o.optString("x2").isEmpty()) addExample("Ví dụ ngắn do AI viết", o.optString("x2"), o.optString("mx2"), radios, cards, examples, pick);
+    addExample("Không lưu ví dụ", null, null, radios, cards, examples, pick);
+    choose(0, radios, cards, pick);
+
+    java.util.List<View> views = new java.util.ArrayList<>();
+    java.util.Collections.addAll(views, label("Từ"), w, label("Loại từ"), typeButton(on), label("Nghĩa tiếng Việt"), m,
+      label("CHỌN VÍ DỤ (có thể sửa)"));
+    views.addAll(cards);
+    AlertDialog d = dialog("Lưu từ vựng", views.toArray(new View[0]));
     d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
       if (text(w).isEmpty() || text(m).isEmpty()) { toast("Cần nhập từ và nghĩa"); return; }
-      String[] ex = examples.get(group.getCheckedRadioButtonId() - 1);
-      if (save(text(w), text(m), ex[0], ex[1], text(t))) d.dismiss();
+      EditText[] ex = examples.get(pick[0]);
+      if (save(text(w), text(m), ex == null ? "" : text(ex[0]), ex == null ? "" : text(ex[1]), chosen(on))) d.dismiss();
     });
+  }
+
+  private void addExample(String title, String x, String mx, java.util.List<RadioButton> radios,
+      java.util.List<LinearLayout> cards, java.util.List<EditText[]> examples, int[] pick) {
+    final int index = cards.size();
+    LinearLayout card = column();
+    card.setPadding(dp(8), dp(6), dp(8), dp(6));
+    RadioButton radio = new RadioButton(this);
+    radio.setText(title);
+    radio.setOnClickListener(v -> choose(index, radios, cards, pick));
+    card.addView(radio);
+    EditText[] fields = null;
+    if (x != null) {
+      fields = new EditText[]{field("Ví dụ", x), field("Ví dụ tiếng Việt", mx)};
+      fields[1].setTypeface(null, android.graphics.Typeface.ITALIC);
+      for (EditText e : fields) {
+        e.setTextSize(15);
+        e.setOnFocusChangeListener((v, focus) -> { if (focus) choose(index, radios, cards, pick); });
+        card.addView(e);
+      }
+    }
+    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+    p.setMargins(0, dp(6), 0, 0);
+    card.setLayoutParams(p);
+    radios.add(radio);
+    cards.add(card);
+    examples.add(fields);
+  }
+
+  private void choose(int index, java.util.List<RadioButton> radios, java.util.List<LinearLayout> cards, int[] pick) {
+    pick[0] = index;
+    for (int i = 0; i < cards.size(); i++) {
+      radios.get(i).setChecked(i == index);
+      cards.get(i).setBackground(shape(i == index ? 0x222f6fd0 : 0x0a808080, i == index ? 0xff2f6fd0 : 0x55808080, 10));
+    }
   }
 
   private void settings() {
@@ -354,7 +539,9 @@ public class Browser extends Activity {
   private AlertDialog dialog(String title, View... views) {
     LinearLayout box = column();
     for (View v : views) box.addView(v);
-    return new AlertDialog.Builder(this).setTitle(title).setView(wrap(box)).setPositiveButton("Lưu", null).setNegativeButton("Hủy", null).show();
+    AlertDialog d = new AlertDialog.Builder(this).setTitle(title).setView(wrap(box)).setPositiveButton("Lưu", null).setNegativeButton("Hủy", null).show();
+    d.setCanceledOnTouchOutside(false);
+    return d;
   }
 
   private ScrollView wrap(LinearLayout box) {
