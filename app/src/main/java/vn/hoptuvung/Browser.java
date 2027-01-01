@@ -81,12 +81,14 @@ public class Browser extends Activity {
         prefs.edit().putString("last_" + lg, url).apply();
       }
     });
+    bottom.setBaselineAligned(false);
     String[] labels = {"📖\nĐọc sạch", "🤖\nDịch AI", "🔤\nGoogle dịch", "＋\nThêm từ"};
     Runnable[] actions = {() -> readMode(), () -> selected(1), () -> selected(2), () -> selected(3)};
     for (int n = 0; n < labels.length; n++) {
       Button btn = button(labels[n], actions[n]);
       btn.setTextSize(13);
-      bottom.addView(btn, new LinearLayout.LayoutParams(0, dp(60), 1));
+      btn.setPadding(0, 0, 0, 0);
+      bottom.addView(btn, new LinearLayout.LayoutParams(0, dp(82), 1));
     }
     try { folders = new JSONArray(String.valueOf(getIntent().getStringExtra("folders"))); } catch (JSONException e) { folders = new JSONArray(); }
     folderBar = button("", () -> pickFolder());
@@ -378,30 +380,48 @@ public class Browser extends Activity {
     fillMeaning(selection, m);
   }
 
+  private static String download(String address) throws IOException {
+    HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
+    c.setConnectTimeout(8000);
+    c.setReadTimeout(10000);
+    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36");
+    if (c.getResponseCode() != 200) throw new IOException("Google trả về lỗi " + c.getResponseCode());
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (InputStream in = c.getInputStream()) {
+      byte[] buf = new byte[4096];
+      for (int n; (n = in.read(buf)) > 0; ) bytes.write(buf, 0, n);
+    }
+    return bytes.toString("UTF-8");
+  }
+
   // Điền nghĩa sau khi mở phiếu, không ghi đè nếu người dùng đã tự gõ
   private void fillMeaning(String text, EditText meaning) {
     meaning.setHint("Đang lấy nghĩa từ Google Dịch…");
     final String from = lg;
     new Thread(() -> {
-      StringBuilder found = new StringBuilder();
+      String found = "", why = "không có kết quả";
+      String query = "&sl=" + from + "&tl=vi&" + "q=" + android.net.Uri.encode(text);
+      // Cách 1: dữ liệu JSON
       try {
-        HttpURLConnection c = (HttpURLConnection) new URL("https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&tl=vi&sl="
-          + from + "&q=" + android.net.Uri.encode(text)).openConnection();
-        c.setConnectTimeout(8000);
-        c.setReadTimeout(10000);
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (InputStream in = c.getInputStream()) {
-          byte[] buf = new byte[4096];
-          for (int n; (n = in.read(buf)) > 0; ) bytes.write(buf, 0, n);
-        }
-        JSONArray parts = new JSONArray(bytes.toString("UTF-8")).getJSONArray(0);
-        for (int i = 0; i < parts.length(); i++) found.append(parts.getJSONArray(i).getString(0));
-      } catch (Exception e) { found.setLength(0); }
+        JSONArray parts = new JSONArray(download("https://translate.googleapis.com/translate_a/single?client=gtx&dt=t" + query)).getJSONArray(0);
+        StringBuilder all = new StringBuilder();
+        for (int i = 0; i < parts.length(); i++) all.append(parts.getJSONArray(i).getString(0));
+        found = all.toString().trim();
+      } catch (Exception e) { why = e.getMessage(); }
+      // Cách 2: trang Google Dịch bản đơn giản
+      if (found.isEmpty()) {
+        try {
+          java.util.regex.Matcher match = java.util.regex.Pattern.compile("class=\"result-container\">(.*?)</div>", java.util.regex.Pattern.DOTALL)
+            .matcher(download("https://translate.google.com/m?hl=vi" + query));
+          if (match.find()) found = android.text.Html.fromHtml(match.group(1), 0).toString().trim();
+        } catch (Exception e) { why = e.getMessage(); }
+      }
+      final String result = found, reason = why;
       runOnUiThread(() -> {
         if (isFinishing() || isDestroyed()) return;
         meaning.setHint("Nghĩa tiếng Việt");
-        if (found.length() == 0) toast("Không lấy được nghĩa, bạn hãy tự nhập");
-        else if (text(meaning).isEmpty()) meaning.setText(found.toString().trim());
+        if (result.isEmpty()) toast("Không lấy được nghĩa (" + reason + ")");
+        else if (text(meaning).isEmpty()) meaning.setText(result);
       });
     }).start();
   }
@@ -589,7 +609,7 @@ public class Browser extends Activity {
     EditText key = field("API key lấy tại aistudio.google.com", prefs.getString("key", ""));
     key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
     EditText model = field("Tên model", prefs.getString("model", "gemini-flash-lite-latest"));
-    AlertDialog d = dialog("Cài đặt Gemini", label("API key lấy tại aistudio.google.com"), key, label("Tên model"), model);
+    AlertDialog d = dialog("Cài đặt · OwordW 1.7", label("API key lấy tại aistudio.google.com"), key, label("Tên model"), model);
     d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
       String name = text(model).isEmpty() ? "gemini-flash-lite-latest" : text(model);
       prefs.edit().putString("key", text(key)).putString("model", name).apply();
