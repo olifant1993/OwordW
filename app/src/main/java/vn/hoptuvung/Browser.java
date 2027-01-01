@@ -133,8 +133,8 @@ public class Browser extends Activity {
       }
     });
     bottom.setBaselineAligned(false);
-    String[] labels = {T("📖\nĐọc sạch"), T("🔊\nĐọc to"), T("🤖\nDịch AI"), T("🔤\nGoogle dịch")};
-    Runnable[] actions = {() -> readMode(), () -> readAloud(), () -> selected(1), () -> selected(2)};
+    String[] labels = {T("🧠\nPhân tích AI"), T("🔊\nĐọc to"), T("🤖\nDịch AI"), T("🔤\nGoogle dịch")};
+    Runnable[] actions = {() -> selected(4), () -> readAloud(), () -> selected(1), () -> selected(2)};
     for (int n = 0; n < labels.length; n++) {
       Button btn = button(labels[n], actions[n]);
       btn.setTextSize(12);
@@ -185,12 +185,29 @@ public class Browser extends Activity {
   void langPicked() {}
 
   void goTab(int n) {
-    if (n == 0) { openWords(); return; }
+    if (n == 0) openWords(); else show(n, null);
+  }
+
+  void show(int n, String ask) {
     tts.stop();
-    startActivity(new android.content.Intent(this, n == 1 ? Browser.class : n == 3 ? Tube.class : Reader.class)
+    Class<?> screen = n == 1 ? Browser.class : n == 3 ? Tube.class : n == 4 ? Ai.class : Reader.class;
+    android.content.Intent i = new android.content.Intent(this, screen)
       .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)
-      .putExtra("lg", lg).putExtra("langs", syncLangs()));
+      .putExtra("lg", lg).putExtra("langs", syncLangs());
+    if (ask != null) i.putExtra("ask", ask);
+    startActivity(i);
     overridePendingTransition(0, 0);
+  }
+
+  // Soạn câu hỏi theo ngôn ngữ đang học rồi chuyển sang tab AI
+  void analyse(String text, String context) {
+    JSONObject entry = language(lg);
+    // bỏ lá cờ đứng trước tên ngôn ngữ
+    String name = entry == null ? ENGLISH[index(lg)] : entry.optString("n").replaceFirst("^[^\\p{L}]+", "");
+    boolean word = text.split(" ").length <= 3 && text.length() <= 40;
+    String ask = word ? T("Phân tích từ {0} này: \"{1}\"", name, text) : T("Phân tích câu {0} này: \"{1}\"", name, text);
+    if (word && context.length() > text.length()) ask += " " + T("(trong câu: \"{0}\")", context);
+    show(4, ask);
   }
 
   // Lấy thư mục và giọng đọc của ngôn ngữ được chọn trong danh sách Oword gửi sang
@@ -291,24 +308,6 @@ public class Browser extends Activity {
     web.loadUrl(s);
   }
 
-  void readMode() {
-    if (reading) { web.reload(); return; }
-    String js = "(function(){var best=null,max=0;document.querySelectorAll('article,main,section,div,td').forEach(function(e){"
-      + "var n=0;for(var i=0;i<e.children.length;i++)if(e.children[i].tagName=='P')n+=e.children[i].innerText.length;if(n>max){max=n;best=e}});"
-      + "if(max<400)return false;var c=best.cloneNode(true),h=document.querySelector('h1'),t=document.createElement('h1');"
-      + "t.textContent=h?h.innerText:document.title;"
-      + "c.querySelectorAll('script,style,iframe,aside,nav,form,button,input,ins,video,[class*=advert],[class*=related],[class*=banner]').forEach(function(x){x.remove()});"
-      + "c.querySelectorAll('img').forEach(function(x){var u=x.getAttribute('data-src');if(u)x.src=u});"
-      + "document.head.innerHTML='<meta name=viewport content=\"width=device-width,initial-scale=1\"><style>"
-      + "body{font:19px/1.7 serif;margin:16px;background:#fbf7ee;color:#222}img{max-width:100%;height:auto}h1{line-height:1.3}</style>';"
-      + "document.body.removeAttribute('style');document.body.removeAttribute('class');document.body.innerHTML='';"
-      + "document.body.appendChild(t);document.body.appendChild(c);scrollTo(0,0);return true})()";
-    web.evaluateJavascript(js, r -> {
-      reading = "true".equals(r);
-      if (!reading) toast(T("Trang này không chuyển sang chế độ đọc được"));
-    });
-  }
-
   // Đang đọc thì bấm lần nữa để dừng
   void readAloud() {
     if (tts.isSpeaking()) tts.stop();
@@ -342,7 +341,8 @@ public class Browser extends Activity {
         JSONObject o = new JSONObject(r);
         String text = o.getString("t"), context = o.getString("c");
         beforeUse();
-        if (mode == 3) speak(text);
+        if (mode == 4) analyse(text, context);
+        else if (mode == 3) speak(text);
         else if (mode == 2) lookup(text);
         else if (prefs.getString("key", "").isEmpty()) { toast(T("Hãy dán API key Gemini trước")); settings(); }
         else ask(text, context);
@@ -911,7 +911,7 @@ public class Browser extends Activity {
     EditText key = field(T("API key lấy tại aistudio.google.com"), prefs.getString("key", ""));
     key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
     EditText model = field(T("Tên model"), prefs.getString("model", "gemini-flash-lite-latest"));
-    AlertDialog d = dialog(T("Cài đặt") + " · OwordW 3.3", label(T("API key lấy tại aistudio.google.com")), key, label(T("Tên model")), model);
+    AlertDialog d = dialog(T("Cài đặt") + " · OwordW 3.4", label(T("API key lấy tại aistudio.google.com")), key, label(T("Tên model")), model);
     d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
       String name = text(model).isEmpty() ? "gemini-flash-lite-latest" : text(model);
       prefs.edit().putString("key", text(key)).putString("model", name).apply();

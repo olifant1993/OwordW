@@ -1928,5 +1928,55 @@ window.I18N={
 "CC an",
 "Activar CC",
 "CC aan"
+],
+"Phân tích AI": [
+"AI analysis",
+"AI 分析",
+"AI 分析",
+"AI 분석",
+"Analyse IA",
+"KI-Analyse",
+"Análisis IA",
+"AI-analyse"
+],
+"Phân tích từ {0} này: \"{1}\"": [
+"Analyse this {0} word: \"{1}\"",
+"请分析这个{0}单词：\"{1}\"",
+"この{0}の単語を分析してください：\"{1}\"",
+"이 {0} 단어를 분석해 주세요: \"{1}\"",
+"Analyse ce mot ({0}) : \"{1}\"",
+"Analysiere dieses Wort ({0}): \"{1}\"",
+"Analiza esta palabra ({0}): \"{1}\"",
+"Analyseer dit woord ({0}): \"{1}\""
+],
+"Phân tích câu {0} này: \"{1}\"": [
+"Analyse this {0} sentence: \"{1}\"",
+"请分析这个{0}句子：\"{1}\"",
+"この{0}の文を分析してください：\"{1}\"",
+"이 {0} 문장을 분석해 주세요: \"{1}\"",
+"Analyse cette phrase ({0}) : \"{1}\"",
+"Analysiere diesen Satz ({0}): \"{1}\"",
+"Analiza esta frase ({0}): \"{1}\"",
+"Analyseer deze zin ({0}): \"{1}\""
+],
+"(trong câu: \"{0}\")": [
+"(in the sentence: \"{0}\")",
+"（句子：\"{0}\"）",
+"（文：\"{0}\"）",
+"(문장: \"{0}\")",
+"(dans la phrase : \"{0}\")",
+"(im Satz: \"{0}\")",
+"(en la frase: \"{0}\")",
+"(in de zin: \"{0}\")"
+],
+"Không tự điền được. Câu hỏi đã được sao chép, hãy dán vào ô chat.": [
+"Could not fill it in. The question is copied, paste it into the chat.",
+"无法自动填写。问题已复制，请粘贴到聊天框。",
+"自動入力できません。質問をコピーしたので貼り付けてください。",
+"자동 입력에 실패했습니다. 질문이 복사되었으니 붙여넣으세요.",
+"Saisie automatique impossible. La question est copiée, collez-la.",
+"Automatisches Einfügen nicht möglich. Die Frage wurde kopiert, bitte einfügen.",
+"No se pudo rellenar. La pregunta está copiada, pégala en el chat.",
+"Invullen mislukt. De vraag is gekopieerd, plak hem in de chat."
 ]
 };
