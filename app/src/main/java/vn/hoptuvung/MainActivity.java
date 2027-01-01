@@ -138,7 +138,7 @@ public class MainActivity extends Activity {
   @Override public void onBackPressed() {
     web.evaluateJavascript("window.goBack ? goBack() : false", r -> { if (!"true".equals(r)) finishAffinity(); });
   }
-  @JavascriptInterface public void openWeb(String lg, String folders) { startActivity(new Intent(this, Browser.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT).putExtra("lg", lg).putExtra("folders", folders)); }
+  @JavascriptInterface public void openWeb(String lg, String folders, String voice) { startActivity(new Intent(this, Browser.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT).putExtra("lg", lg).putExtra("folders", folders).putExtra("voice", voice)); }
   @JavascriptInterface public String takeInbox() {
     android.content.SharedPreferences p = getSharedPreferences("reader", 0);
     String s = p.getString("inbox", "[]");

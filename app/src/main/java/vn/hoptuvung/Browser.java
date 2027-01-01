@@ -12,6 +12,8 @@ import org.json.*;
 
 public class Browser extends Activity {
   private WebView web;
+  private android.speech.tts.TextToSpeech tts;
+  private boolean ttsReady;
   private EditText address;
   private SharedPreferences prefs;
   private String lg;
@@ -31,6 +33,7 @@ public class Browser extends Activity {
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
     prefs = getSharedPreferences("reader", 0);
+    tts = new android.speech.tts.TextToSpeech(this, status -> ttsReady = status == android.speech.tts.TextToSpeech.SUCCESS);
     lg = "nl".equals(getIntent().getStringExtra("lg")) ? "nl" : "en";
     LinearLayout root = column(), top = new LinearLayout(this), bottom = new LinearLayout(this);
     address = field("Gõ địa chỉ web hoặc từ khóa", "");
@@ -82,8 +85,8 @@ public class Browser extends Activity {
       }
     });
     bottom.setBaselineAligned(false);
-    String[] labels = {"📖\nĐọc sạch", "🤖\nDịch AI", "🔤\nGoogle dịch"};
-    Runnable[] actions = {() -> readMode(), () -> selected(1), () -> selected(2)};
+    String[] labels = {"📖\nĐọc sạch", "🔊\nĐọc to", "🤖\nDịch AI", "🔤\nGoogle dịch"};
+    Runnable[] actions = {() -> readMode(), () -> readAloud(), () -> selected(1), () -> selected(2)};
     for (int n = 0; n < labels.length; n++) {
       Button btn = button(labels[n], actions[n]);
       btn.setTextSize(12);
@@ -123,6 +126,7 @@ public class Browser extends Activity {
   }
 
   private void openWords() {
+    tts.stop();
     startActivity(new android.content.Intent(this, MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
   }
 
@@ -170,6 +174,28 @@ public class Browser extends Activity {
     });
   }
 
+  // Đang đọc thì bấm lần nữa để dừng
+  private void readAloud() {
+    if (tts.isSpeaking()) tts.stop();
+    else selected(3);
+  }
+
+  // Dùng đúng giọng, tốc độ và cao độ đã chọn trong "Giọng đọc" của Oword
+  private void speak(String text) {
+    if (!ttsReady) { toast("Giọng đọc chưa sẵn sàng, hãy thử lại"); return; }
+    JSONObject set;
+    try { set = new JSONObject(String.valueOf(getIntent().getStringExtra("voice"))); } catch (JSONException e) { set = new JSONObject(); }
+    String language = set.optString("lang", lg.equals("nl") ? "nl-NL" : "en-US"), name = set.optString("voice");
+    int result = tts.setLanguage(java.util.Locale.forLanguageTag(language));
+    if (result < 0) { toast("Máy chưa có giọng đọc cho ngôn ngữ này"); return; }
+    tts.setSpeechRate((float) set.optDouble("rate", 1));
+    tts.setPitch((float) set.optDouble("pitch", 1));
+    try {
+      for (android.speech.tts.Voice v : tts.getVoices()) if (v.getName().equals(name)) tts.setVoice(v);
+    } catch (Exception e) {}
+    tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "web");
+  }
+
   private void selected(int mode) {
     String js = "(function(){var s=getSelection(),t=s.toString().trim();if(!t)return null;var n=s.anchorNode;if(n.nodeType==3)n=n.parentNode;"
       + "while(n.parentElement&&!/^(P|LI|DIV|H[1-6]|TD|BLOCKQUOTE|ARTICLE)$/.test(n.tagName))n=n.parentElement;"
@@ -180,7 +206,8 @@ public class Browser extends Activity {
         if (r == null || r.equals("null")) { toast("Hãy bôi đen từ hoặc đoạn văn trước"); return; }
         JSONObject o = new JSONObject(r);
         String text = o.getString("t"), context = o.getString("c");
-        if (mode == 2) lookup(text);
+        if (mode == 3) speak(text);
+        else if (mode == 2) lookup(text);
         else if (prefs.getString("key", "").isEmpty()) { toast("Hãy dán API key Gemini trước"); settings(); }
         else ask(text, context);
       } catch (JSONException e) { toast("Không đọc được đoạn bôi đen"); }
@@ -699,7 +726,7 @@ public class Browser extends Activity {
     EditText key = field("API key lấy tại aistudio.google.com", prefs.getString("key", ""));
     key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
     EditText model = field("Tên model", prefs.getString("model", "gemini-flash-lite-latest"));
-    AlertDialog d = dialog("Cài đặt · OwordW 1.8", label("API key lấy tại aistudio.google.com"), key, label("Tên model"), model);
+    AlertDialog d = dialog("Cài đặt · OwordW 1.9", label("API key lấy tại aistudio.google.com"), key, label("Tên model"), model);
     d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
       String name = text(model).isEmpty() ? "gemini-flash-lite-latest" : text(model);
       prefs.edit().putString("key", text(key)).putString("model", name).apply();
@@ -752,5 +779,5 @@ public class Browser extends Activity {
   private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
   private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
   @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else openWords(); }
-  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+  @Override protected void onDestroy() { tts.shutdown(); web.destroy(); super.onDestroy(); }
 }
