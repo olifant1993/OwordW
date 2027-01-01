@@ -330,11 +330,45 @@ public class Browser extends Activity {
     tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "web");
   }
 
+  // Lấy chữ đã bôi đen và đúng câu chứa nó: không vượt qua ranh giới tiêu đề, đoạn, khối
+  static final String SENTENCE = "(function(){\n"
+      + "var sel=getSelection(),t=sel.toString().replace(/\\s+/g,' ').trim();if(!t||!sel.rangeCount)return null;\n"
+      + "var range=sel.getRangeAt(0),from=range.startContainer,at=range.startOffset;\n"
+      + "function inline(e){var d=getComputedStyle(e).display;return d.indexOf('inline')==0||d=='contents'||d.indexOf('ruby')==0}\n"
+      + "var top=from.nodeType==3?from.parentNode:from,pdf=top.closest?top.closest('.textLayer'):null;\n"
+      + "if(pdf)top=pdf;else while(top.parentElement&&top!=document.body&&inline(top))top=top.parentElement;\n"
+      + "var out='',pos=-1,br=false;\n"
+      + "function walk(n){\n"
+      + " if(n==from&&pos<0&&n.nodeType!=3)pos=out.length;\n"
+      + " if(n.nodeType==3){\n"
+      + "  var keep=getComputedStyle(n.parentNode).whiteSpace.indexOf('pre')==0;\n"
+      + "  var clean=function(s){return keep?s.replace(/\\n[ \\t\\r]*(?=\\n)/g,'\\u0001').replace(/\\s/g,' ').replace(/\\u0001/g,'\\n'):s.replace(/\\s+/g,' ')};\n"
+      + "  if(n==from)pos=out.length+clean(n.data.slice(0,at)).length;\n"
+      + "  out+=clean(n.data);br=false;return}\n"
+      + " if(n.nodeType!=1||/^(SCRIPT|STYLE|NOSCRIPT|BUTTON|SELECT)$/.test(n.tagName))return;\n"
+      + " if(n.tagName=='BR'){out+=pdf?' ':br?'\\n':' ';br=true;return}\n"
+      + " if(getComputedStyle(n).display=='none')return;\n"
+      + " var block=!pdf&&n!=top&&!inline(n);\n"
+      + " if(block)out+='\\n';\n"
+      + " for(var c=n.firstChild;c;c=c.nextSibling)walk(c);\n"
+      + " if(block){out+='\\n';br=false}\n"
+      + "}\n"
+      + "walk(top);\n"
+      + "if(pos<0)pos=Math.max(0,out.indexOf(t));\n"
+      + "var a=out.lastIndexOf('\\n',pos-1)+1,end=pos+t.length,got=[],re=/[^\\n]*?(?:[.!?…。！？][\"'”’)\\]»]*(?=\\s|$)|[。！？]|(?=\\n)|$)/g,m;\n"
+      + "re.lastIndex=a;\n"
+      + "while((m=re.exec(out))){\n"
+      + " if(!m[0]){if(re.lastIndex>=out.length)break;re.lastIndex++;if(got.length&&re.lastIndex>end)break;continue}\n"
+      + " var s=m.index,e=s+m[0].length;\n"
+      + " if(e>pos&&s<end)got.push(m[0].trim());\n"
+      + " if(e>=end)break;\n"
+      + "}\n"
+      + "var c=got.join(' ').replace(/\\s+/g,' ').trim();\n"
+      + "if(c.indexOf(t)<0)c=t;\n"
+      + "return {t:t.slice(0,3000),c:c.slice(0,600)}})()\n";
+
   void selected(int mode) {
-    String js = "(function(){var s=getSelection(),t=s.toString().replace(/\\s+/g,' ').trim();if(!t)return null;var n=s.anchorNode;if(n.nodeType==3)n=n.parentNode;"
-      + "while(n.parentElement&&!/^(P|LI|DIV|H[1-6]|TD|BLOCKQUOTE|ARTICLE)$/.test(n.tagName))n=n.parentElement;"
-      + "var c=(n.innerText||'').replace(/\\s+/g,' ').split(/(?<=[.!?])\\s+/).find(function(x){return x.indexOf(t)>=0})||t;"
-      + "return {t:t.slice(0,3000),c:c.slice(0,600)}})()";
+    String js = SENTENCE;
     source().evaluateJavascript(js, r -> {
       try {
         if (r == null || r.equals("null")) { toast(T("Hãy bôi đen từ hoặc đoạn văn trước")); return; }
@@ -911,7 +945,7 @@ public class Browser extends Activity {
     EditText key = field(T("API key lấy tại aistudio.google.com"), prefs.getString("key", ""));
     key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
     EditText model = field(T("Tên model"), prefs.getString("model", "gemini-flash-lite-latest"));
-    AlertDialog d = dialog(T("Cài đặt") + " · OwordW 3.5", label(T("API key lấy tại aistudio.google.com")), key, label(T("Tên model")), model);
+    AlertDialog d = dialog(T("Cài đặt") + " · OwordW 3.6", label(T("API key lấy tại aistudio.google.com")), key, label(T("Tên model")), model);
     d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
       String name = text(model).isEmpty() ? "gemini-flash-lite-latest" : text(model);
       prefs.edit().putString("key", text(key)).putString("model", name).apply();
